@@ -1,3 +1,4 @@
+import { demoSignInContext } from './demoCampaign';
 import decodeJWT from 'jwt-decode';
 import { initializeApollo } from '../../apollo/client';
 import { userVar } from '../../apollo/store';
@@ -42,6 +43,7 @@ const requestJwtToken = async ({
 	try {
 		const result = await apolloClient.mutate({
 			mutation: LOGIN,
+			context: demoSignInContext(),
 			variables: { input: { memberNick: nick, memberPassword: password } },
 			fetchPolicy: 'network-only',
 		});
@@ -95,6 +97,7 @@ const requestSignUpJwtToken = async ({
 	try {
 		const result = await apolloClient.mutate({
 			mutation: SIGN_UP,
+			context: demoSignInContext(),
 			variables: {
 				input: { memberNick: nick, memberPassword: password, memberPhone: phone, memberType: type },
 			},
