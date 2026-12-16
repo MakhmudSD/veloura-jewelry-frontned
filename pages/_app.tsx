@@ -17,6 +17,8 @@ import '../scss/pc/main.scss';
 import '../scss/mobile/main.scss';
 import 'swiper/css/effect-coverflow';
 
+const OPEN_DEMO = gql`mutation OpenDemoCampaign($code: String!) { openDemoCampaign(code: $code) }`;
+
 const judson = Judson({
 	weight: ['400', '700'],
 	subsets: ['latin'],
@@ -37,6 +39,11 @@ const App = ({ Component, pageProps }: AppProps) => {
 	const client = useApollo(pageProps.initialApolloState);
 	const router = useRouter();
 	const [transitioning, setTransitioning] = useState(false);
+
+	useEffect(() => {
+		const code = captureDemoCampaign();
+		if (code) void client.mutate({ mutation: OPEN_DEMO, variables: { code } }).catch(() => undefined);
+	}, [client]);
 
 	useEffect(() => {
 		const handleStart = () => setTransitioning(true);
