@@ -101,7 +101,7 @@ const AdminMenuList = (props: any) => {
 	];
 
 	const sub_menu_set: any = {
-		Users: [{ title: 'List', url: '/_admin/users' }],
+		Users: [{ title: 'List', url: '/_admin/users' }, { title: 'Demo engagement', url: '/_admin/demo-engagement' }],
 		Products: [{ title: 'List', url: '/_admin/products' }],
 		Community: [{ title: 'List', url: '/_admin/community' }],
 		Cs: [

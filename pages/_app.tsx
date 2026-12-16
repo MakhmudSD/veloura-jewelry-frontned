@@ -1,3 +1,5 @@
+import { gql } from '@apollo/client';
+import { captureDemoCampaign } from '../libs/auth/demoCampaign';
 import type { AppProps } from 'next/app';
 import { ThemeProvider, createTheme } from '@mui/material/styles';
 import { CssBaseline } from '@mui/material';
