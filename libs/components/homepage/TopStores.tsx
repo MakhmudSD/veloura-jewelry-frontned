@@ -178,7 +178,7 @@ const TopStores = (props: TopStoresProps) => {
 									<strong>{t('There are no stores available at the moment')}</strong>
 									<p>
 										{t(
-											'It is a long established fact that a reader will be distracted by the readable content of a page when looking at its layout.',
+											'Please check back later.',
 										)}
 									</p>
 									<div onClick={() => router.push('/')}>

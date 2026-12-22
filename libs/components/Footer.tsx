@@ -1,8 +1,3 @@
-import FacebookOutlinedIcon from '@mui/icons-material/FacebookOutlined';
-import InstagramIcon from '@mui/icons-material/Instagram';
-import TelegramIcon from '@mui/icons-material/Telegram';
-import TwitterIcon from '@mui/icons-material/Twitter';
-import YouTubeIcon from '@mui/icons-material/YouTube';
 import useDeviceDetect from '../hooks/useDeviceDetect';
 import { Stack, Box, Divider } from '@mui/material';
 import moment from 'moment';
@@ -51,11 +46,11 @@ const Footer = () => {
 							<Box className="useful-links">
 								<Stack className="useful-list">
 									<h1>{t('Useful Links')}</h1>
-									<span>{t('About Veloura')}</span>
-									<span>{t('Jewelry Guide')}</span>
-									<span>{t('Customer Support')}</span>
-									<span>{t('Shipping & Returns')}</span>
-									<span>{t('Terms & Privacy')}</span>
+
+									<Link href="/community">{t('Jewelry Guide')}</Link>
+									<Link href="/cs?tab=contact">{t('Customer Support')}</Link>
+
+
 								</Stack>
 							</Box>
 						</Stack>
@@ -66,14 +61,6 @@ const Footer = () => {
 
 						<Stack className="row2">
 							<Box className="divider" />
-
-							<Stack className="social">
-								<FacebookOutlinedIcon />
-								<TelegramIcon />
-								<InstagramIcon />
-								<TwitterIcon />
-								<YouTubeIcon />
-							</Stack>
 
 							<Box className="divider" />
 						</Stack>
@@ -127,21 +114,21 @@ const Footer = () => {
 						<Box className={'resources'}>
 							<h1>{t('Resources')}</h1>
 							<Stack className="resources-list">
-								<span>{t('FAQ')}</span>
-								<span>{t('Testimonials')}</span>
-								<span>{t('Community')}</span>
-								<span>{t('Refer-A-Friend')}</span>
-								<span>{t('Statement')}</span>
+								<Link href="/cs?tab=faq">{t('FAQ')}</Link>
+
+								<Link href="/community">{t('Community')}</Link>
+
+
 							</Stack>
 						</Box>
 						<Box className="useful-links">
 							<Stack className="useful-list">
 								<h1>{t('Useful Links')}</h1>
-								<span>{t('About Veloura')}</span>
-								<span>{t('Jewelry Guide')}</span>
-								<span>{t('Customer Support')}</span>
-								<span>{t('Shipping & Returns')}</span>
-								<span>{t('Terms & Privacy')}</span>
+
+								<Link href="/community">{t('Jewelry Guide')}</Link>
+								<Link href="/cs?tab=contact">{t('Customer Support')}</Link>
+
+
 							</Stack>
 						</Box>
 					</Stack>
@@ -152,39 +139,8 @@ const Footer = () => {
 
 					<Stack className="row1">
 						<Stack className="content">
-							<Stack className="icon">
-								<img src="/img/footer/inquiry.png" alt="Inquiry Icon" />
-							</Stack>
 							<Stack className="info">
-								<h1>{t('Having quires?')}</h1>
-								<p>{t('Feel free to reach out to us via Chat in our website')}</p>
-							</Stack>
-						</Stack>
-						<Stack className="content">
-							<Stack className="icon">
-								<img src="/img/footer/location.png" alt="Location Icon" />
-							</Stack>
-							<Stack className="info">
-								<h1>{t('Locate Us')}</h1>
-								<p>{t('1234 Veloura St, Suite 100, Seoul City, South Korea')}</p>
-							</Stack>
-						</Stack>
-						<Stack className="content">
-							<Stack className="icon">
-								<img src="/img/footer/call.png" alt="Call Icon" />
-							</Stack>
-							<Stack className="info">
-								<h1>{t('Call Us Today')}</h1>
-								<p>{t('For any inquiries, please contact us at 010-9380-7522')}</p>
-							</Stack>
-						</Stack>
-						<Stack className="content">
-							<Stack className="icon">
-								<img src="/img/footer/inbox.png" alt="Inbox Icon" />
-							</Stack>
-							<Stack className="info">
-								<h1>{t('Get In To Inbox')}</h1>
-								<p>{t('For any inquiries, please contact us at support@veloura.com')}</p>
+								<h1><Link href="/cs?tab=contact">{t('Customer Service')}</Link></h1>
 							</Stack>
 						</Stack>
 					</Stack>
@@ -192,14 +148,6 @@ const Footer = () => {
 
 					<Stack className="row2">
 						<Box className="divider" />
-
-						<Stack className="social">
-							<FacebookOutlinedIcon />
-							<TelegramIcon />
-							<InstagramIcon />
-							<TwitterIcon />
-							<YouTubeIcon />
-						</Stack>
 
 						<Box className="divider" />
 					</Stack>

@@ -119,6 +119,13 @@ async function main() {
     await page.goto(app + '/', { waitUntil: 'domcontentloaded' });
     await page.getByText('Synthetic ring', { exact: true }).first().waitFor({ timeout: 20000 });
     console.log('PASS homepage loads synthetic catalog on supported framework');
+    assert.equal(await page.getByText(/100\+ Stores|Curated Scents for Every Mood|Premium Ingredients|1234 Veloura/).count(), 0);
+    await page.goto(app + '/cs?tab=contact', {waitUntil:'domcontentloaded'});
+    await page.getByText('Sign in with a customer or store account to send an in-app inquiry.', {exact:false}).waitFor({timeout:10000});
+    assert.equal(await page.getByRole('button',{name:'Send inquiry'}).count(),0);
+    await mobilePage.goto(app + '/cs?tab=contact', {waitUntil:'domcontentloaded'});
+    await mobilePage.getByText('Sign in with a customer or store account to send an in-app inquiry.', {exact:false}).waitFor({timeout:10000});
+    console.log('PASS footer copy is honest and desktop/mobile guest inquiry never submits');
     assert.equal(writes, 0, 'no ordering/auth/mutation calls');
     assert.equal(ai, 0, 'no model requests');
     assert.equal(external, 0, 'no remote browser requests');

@@ -6,7 +6,6 @@ import CloseFullscreenIcon from '@mui/icons-material/CloseFullscreen';
 import MarkChatUnreadIcon from '@mui/icons-material/MarkChatUnread';
 import { useRouter } from 'next/router';
 import ScrollableFeed from 'react-scrollable-feed';
-import { RippleBadge } from '../../scss/MaterialTheme/styled';
 import { useReactiveVar } from '@apollo/client';
 import { userVar } from '../../apollo/store';
 import { Member } from '../types/member/member';
@@ -33,7 +32,6 @@ const Chat = () => {
   const [messagesList, setMessagesList] = useState<MessagePayload[]>([
     { event: 'message', text: 'Welcome to Veloura. This is a fixed shopping guide, not live AI. Ask about products, sizing, care, or orders.', memberData: AI_MEMBER },
   ]);
-  const [onlineUsers, setOnlineUsers] = useState<number>(1); // AI online
   const textInput = useRef<HTMLInputElement>(null);
   const [messageInput, setMessageInput] = useState<string>('');
   const [open, setOpen] = useState(false);
@@ -94,14 +92,14 @@ const Chat = () => {
       <Stack className={`chat-frame ${open ? 'open' : ''}`}>
         <Box className={'chat-top'} component={'div'}>
           <div style={{ fontFamily: 'Playfair Display, serif' }}>Veloura Shopping Guide · No live AI</div>
-          <RippleBadge style={{ margin: '-10px 0 0 2px' }} badgeContent={onlineUsers} />
+
         </Box>
 
         <Box className={'chat-content'} id="chat-content" ref={chatContentRef} component={'div'}>
           <ScrollableFeed>
             <Stack className={'chat-main'}>
               <Box flexDirection={'row'} style={{ display: 'flex' }} sx={{ m: '10px 0px' }} component={'div'}>
-                <div className={'welcome'}>Welcome to Live chat!</div>
+                <div className={'welcome'}>Shopping guide</div>
               </Box>
 
               {messagesList?.map((ele: MessagePayload, index) => {
