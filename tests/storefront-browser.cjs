@@ -1,0 +1,126 @@
+// Requires a preinstalled Chrome executable and the loopback-only production build.
+// Every GraphQL request is mocked and every non-loopback request blocked.
+const { chromium } = require('playwright-core');
+const assert = require('node:assert/strict');
+const { spawn } = require('node:child_process');
+const { setTimeout: wait } = require('node:timers/promises');
+const path = require('node:path');
+
+const app = 'http://127.0.0.1:3917';
+const api = 'http://127.0.0.1:3999';
+const env = {
+  ...process.env, NEXT_TELEMETRY_DISABLED: '1',
+  NEXT_PUBLIC_API_URL: api, NEXT_PUBLIC_API_GRAPHQL_URL: api + '/graphql',
+  NEXT_PUBLIC_API_WS: 'ws://127.0.0.1:3999/ws',
+};
+const id = '000000000000000000000001';
+const product = {
+  __typename: 'Product', _id: id, productCategory: 'RING', productBrand: 'Fixture brand',
+  productLocation: 'SEOUL', productStatus: 'AVAILABLE', productMaterial: 'GOLD',
+  productGender: 'WOMEN', productTitle: 'Synthetic ring', productPrice: 123456,
+  productSize: 10, productStock: 2, productViews: 0, productLikes: 0,
+  productComments: 0, productRank: 0, productDesc: 'Synthetic product for QA',
+  productWeightUnit: 1, productBarter: false, productLimited: false,
+  productImages: ['/img/banner/header1.svg'], authorId: '000000000000000000000002',
+  memberId: '000000000000000000000002', soldAt: null, deletedAt: null,
+  createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z',
+  memberData: null, meLiked: [],
+};
+const counter = [{ __typename: 'TotalCounter', total: 1 }];
+
+async function main() {
+  if (!process.env.CHROME_PATH) throw new Error('Set CHROME_PATH to the already-installed Chrome executable');
+  const server = spawn(process.execPath, [path.resolve('node_modules/next/dist/bin/next'), 'start', '-H', '127.0.0.1', '-p', '3917'], { env, stdio: 'ignore' });
+  let browser;
+  try {
+    for (let attempt = 0; attempt < 60; attempt++) {
+      if (server.exitCode !== null) throw new Error('Local production server exited');
+      try { if ((await fetch(app + '/product')).ok) break; } catch {}
+      if (attempt === 59) throw new Error('Local production server did not start');
+      await wait(250);
+    }
+    browser = await chromium.launch({ executablePath: process.env.CHROME_PATH, headless: true });
+    let calls = 0, ai = 0, external = 0, writes = 0, fail = true;
+    const routeContext = async (context) => {
+      await context.route('**/*', async (route) => {
+        const req = route.request(), url = new URL(req.url());
+        if (url.hostname !== '127.0.0.1') { external++; return route.abort(); }
+        if (url.port === '3999') {
+          if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'POST, OPTIONS' } });
+          calls++;
+          assert.equal(req.headers()['apollo-require-preflight'], 'true', 'CSRF preflight header');
+          const body = req.postDataJSON();
+          if (/^\s*mutation\b/.test(body?.query ?? '')) { writes++; return route.fulfill({ status: 403 }); }
+          let data;
+          if (body?.operationName === 'GetProducts') {
+            data = fail ? { errors: [{ message: 'fixture backend unavailable' }] }
+              : { data: { getProducts: { __typename: 'Products', list: [product], metaCounter: counter } } };
+          } else if (body?.operationName === 'GetProduct') {
+            data = { data: { getProduct: product } };
+          } else if (body?.operationName === 'GetNotices') {
+            data = { data: { getNotices: { __typename: 'Notices', list: [{
+              __typename: 'Notice', _id: id, noticeStatus: 'ACTIVE', noticeTitle: 'Synthetic notice',
+              noticeContent: '<p>Safe notice fixture</p><img src=x onerror="window.__qaUnexpected=1"><iframe src="https://fixture.invalid/"></iframe><script>window.__qaUnexpected=1</script>',
+              memberId: id, createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z'
+            }], metaCounter: counter } } };
+          } else if (body?.operationName === 'GetComments') {
+            data = { data: { getComments: { __typename: 'Comments', list: [], metaCounter: [{ total: 0 }] } } };
+          } else data = { data: { getStores: { list: [], metaCounter: [{ total: 0 }] } } };
+          return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(data) });
+        }
+        if (url.port !== '3917') { external++; return route.abort(); }
+        if (url.pathname.startsWith('/api/ai/')) ai++;
+        return route.continue();
+      });
+    };
+    const context = await browser.newContext();
+    await routeContext(context);
+    const page = await context.newPage();
+    await page.goto(app + '/product?input=broken', { waitUntil: 'domcontentloaded' });
+    await page.getByText('Products could not be loaded. Please try again.').waitFor({ timeout: 20000 });
+    fail = false;
+    await page.getByRole('button', { name: 'Try again' }).first().click();
+    await page.getByText('Synthetic ring', { exact: true }).first().waitFor({ timeout: 20000 });
+    assert.equal(calls, 2, 'one failed query plus one explicitly requested retry');
+    console.log('PASS malformed deep link, error state, one retry restores products');
+    await page.getByRole('button', { name: 'Open chat' }).first().click();
+    await page.getByPlaceholder('Type message').fill('ring sizing');
+    await page.getByPlaceholder('Type message').press('Enter');
+    await page.getByText(/For sizing, measure/).waitFor({ timeout: 10000 });
+    assert.equal(ai, 0);
+    console.log('PASS fixed guest guide sends zero API calls');
+    await page.goto(app + '/checkout', { waitUntil: 'domcontentloaded' });
+    await page.getByText('Sign in with a customer account to place a demo order.').waitFor({ timeout: 10000 });
+    assert.equal(await page.getByLabel(/card number|cvv/i).count(), 0);
+    console.log('PASS signed-out checkout has no card fields');
+    await page.goto(app + '/checkout/success?orderId=fake&total=1', { waitUntil: 'domcontentloaded' });
+    await page.getByText('No confirmed order receipt for this visit.', { exact: false }).waitFor({ timeout: 10000 });
+    assert.equal(await page.getByText('Payment Successful').count(), 0);
+    console.log('PASS arbitrary URL cannot claim successful payment');
+    await page.goto(app + '/cs?tab=notice', { waitUntil: 'domcontentloaded' });
+    await page.getByText('Synthetic notice', { exact: true }).click({ timeout: 20000 });
+    await page.getByText('Safe notice fixture', { exact: true }).waitFor({ timeout: 10000 });
+    const notice = page.locator('.notice-content-html');
+    assert.equal(await notice.locator('script, iframe, [onerror]').count(), 0);
+    console.log('PASS stored notice HTML is sanitized before display');
+    const mobile = await browser.newContext({ viewport: { width: 390, height: 844 }, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/537.36 Mobile' });
+    await routeContext(mobile);
+    const mobilePage = await mobile.newPage();
+    await mobilePage.goto(app + '/product', {waitUntil: 'domcontentloaded'});
+    await mobilePage.getByText('Synthetic ring', {exact:true}).first().waitFor({timeout:20000});
+    await mobilePage.getByRole('button', { name: 'View details' }).first().click();
+    await mobilePage.getByText('Synthetic ring', {exact:true}).first().waitFor({timeout:20000});
+    await mobilePage.getByRole('button', {name:'Add to cart'}).first().waitFor({timeout:10000});
+    console.log('PASS mobile catalog opens product details');
+    assert.equal(writes, 0, 'no ordering/auth/mutation calls');
+    assert.equal(ai, 0, 'no model requests');
+    assert.equal(external, 0, 'no remote browser requests');
+    console.log(`All UI scenarios passed: ${calls} synthetic reads, ${writes} writes, ${ai} AI requests, ${external} remote requests.`);
+    await context.close();
+    await mobile.close();
+  } finally {
+    await browser?.close();
+    server.kill('SIGTERM');
+  }
+}
+main().catch(error => { console.error(error.message); process.exitCode = 1; });

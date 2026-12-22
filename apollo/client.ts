@@ -17,7 +17,7 @@ let apolloClient: ApolloClient<NormalizedCacheObject> | undefined;
 
 /* ============================ Auth helpers ============================ */
 function getHeaders(): HeadersInit {
-  const headers: Record<string, string> = {};
+  const headers: Record<string, string> = { 'Apollo-Require-Preflight': 'true' };
   const token = getJwtToken();
   if (token) headers['Authorization'] = `Bearer ${token}`;
   return headers;

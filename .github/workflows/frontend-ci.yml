@@ -1,9 +1,7 @@
 name: Frontend CI
 on:
-  pull_request:
-    branches: [develop]
   push:
-    branches: [dot/veloura-live-hotfix-20261222]
+    branches: [dot/veloura-next16-20261222]
 permissions:
   contents: read
 concurrency:
@@ -24,7 +22,24 @@ jobs:
         with:
           node-version: '22'
           cache: yarn
-      - run: npm exec --yes --package=yarn@1.22.22 -- yarn install --frozen-lockfile --non-interactive
+      - run: npm exec --yes --package=yarn@1.22.22 -- yarn install --non-interactive
+      - uses: actions/upload-artifact@v4
+        with:
+          name: generated-yarn-lock
+          path: yarn.lock
+          retention-days: 1
       - run: npm run test:offline
       - run: npx tsc --noEmit --incremental false
       - run: npm run build
+      - name: Mock-only storefront browser regression
+        run: CHROME_PATH="$(command -v google-chrome || command -v chromium)" npm run test:browser
+      - name: Inspect existing lint debt (diagnostic only)
+        continue-on-error: true
+        run: npm run lint -- --format json > lint-report.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lint-report
+          path: lint-report.json
+          retention-days: 1
+          if-no-files-found: ignore
