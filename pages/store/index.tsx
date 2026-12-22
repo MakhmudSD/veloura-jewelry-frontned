@@ -223,10 +223,9 @@ const StoreList: NextPage = ({ initialInput, ...props }: any) => {
 								<Box className={'empty-list-content'}>
 									<img src="/img/icons/empty.png" alt="" />
 									<span>OOPS</span>
-									<strong>There are no agents available at the moment</strong>
+									<strong>There are no stores available at the moment</strong>
 									<p>
-										It is a long established fact that a reader will be distracted by the readable content of a page
-										when looking at its layout. The point of using Lorem Ipsum is that it has a more-or-less normal.
+										Please check back later.
 									</p>
 									<div onClick={() => router.push('/')}>
 										<h2>Back to Home</h2>

@@ -20,7 +20,7 @@ export const getStaticProps = async ({ locale }: any) => ({
 });
 
 const Home: NextPage<{ isMobile: boolean }> = (props) => {
-  const device = typeof window !== 'undefined' ? useDeviceDetect() : false;
+  const device = useDeviceDetect();
 
   const isMobile = device === 'mobile';
 

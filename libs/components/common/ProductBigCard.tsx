@@ -7,7 +7,7 @@ import { useReactiveVar } from '@apollo/client';
 import { basketItemsVar, userVar } from '../../../apollo/store';
 import { useRouter } from 'next/router';
 import { Product } from '../../types/product/product';
-import { REACT_APP_API_URL, topProductRank } from '../../config';
+import { resolveImageUrl, topProductRank } from '../../config';
 import { formatterStr } from '../../utils';
 import useDeviceDetect from '../../hooks/useDeviceDetect';
 import { sweetBasicAlert, sweetMixinErrorAlert } from '../../sweetAlert';
@@ -35,11 +35,11 @@ const ProductBigCard = ({
   const [stars, setStars] = useState<number>(0);
 
   const image1 = product?.productImages?.[0]
-    ? `${REACT_APP_API_URL}/${product.productImages[0]}`
+    ? resolveImageUrl(product.productImages[0], '/img/banner/header1.svg')
     : '/img/banner/header1.svg';
 
   const image2 = product?.productImages?.[1]
-    ? `${REACT_APP_API_URL}/${product.productImages[1]}`
+    ? resolveImageUrl(product.productImages[1], '/img/banner/header1.svg')
     : image1;
 
   useEffect(() => {

@@ -1,13 +1,12 @@
 import React from 'react';
 import { NextPage } from 'next';
 import { useRouter } from 'next/router';
-import { Box, Stack } from '@mui/material';
+import { Alert, Box, Button, Stack, Typography } from '@mui/material';
 import useDeviceDetect from '../../libs/hooks/useDeviceDetect';
 import withLayoutBasic from '../../libs/components/layout/LayoutBasic';
 import Notice from '../../libs/components/cs/Notice';
 import Faq from '../../libs/components/cs/Faq';
 import { serverSideTranslations } from 'next-i18next/serverSideTranslations';
-import ContactPage from '../../libs/components/cs/Contact';
 import Contact from '../../libs/components/cs/Contact';
 
 export const getStaticProps = async ({ locale }: any) => ({
@@ -34,7 +33,11 @@ const CS: NextPage = () => {
 	};
 
 	if (device === 'mobile') {
-		return <h1>CS PAGE MOBILE</h1>;
+		return <Stack sx={{p: 2, gap: 2}}>
+			<Typography variant="h5">Veloura Support</Typography>
+			<Button variant="outlined" onClick={() => changeTabHandler('contact')}>Contact us</Button>
+			{tab === 'contact' ? <Contact /> : <Alert severity="info">For notices and FAQs, use the desktop site. You can send an inquiry here.</Alert>}
+		</Stack>;
 	}
 
 	return (
@@ -44,7 +47,7 @@ const CS: NextPage = () => {
 				<Box component={'div'} className={'cs-main-info'}>
 					<Box component={'div'} className={'info'}>
 						<span>Veloura Support</span>
-						<p>Your inquiries deserve nothing less than excellence</p>
+						<p>Notices, frequently asked questions and in-app inquiries.</p>
 					</Box>
 					<Box component={'div'} className={'btns'}>
 						<div className={tab === 'notice' ? 'active' : ''} onClick={() => changeTabHandler('notice')}>
@@ -53,7 +56,7 @@ const CS: NextPage = () => {
 						<div className={tab === 'faq' ? 'active' : ''} onClick={() => changeTabHandler('faq')}>
 							FAQ
 						</div>
-						<div className={tab === 'inquiry' ? 'active' : ''} onClick={() => changeTabHandler('contact')}>
+						<div className={tab === 'contact' ? 'active' : ''} onClick={() => changeTabHandler('contact')}>
 							Contact Us
 						</div>
 					</Box>

@@ -5,7 +5,7 @@ import withLayoutFull from '../../libs/components/layout/LayoutFull';
 import { NextPage } from 'next';
 import Review from '../../libs/components/product/Review';
 import { Swiper, SwiperSlide } from 'swiper/react';
-import SwiperCore, { Autoplay, Navigation, Pagination } from 'swiper';
+import { Autoplay, Navigation, Pagination } from 'swiper';
 import FavoriteIcon from '@mui/icons-material/Favorite';
 import FavoriteBorderIcon from '@mui/icons-material/FavoriteBorder';
 import { useMutation, useQuery, useReactiveVar } from '@apollo/client';
@@ -13,7 +13,7 @@ import { useRouter } from 'next/router';
 import { Product } from '../../libs/types/product/product';
 import moment from 'moment';
 import { formatterStr, likeTargetProductHandler } from '../../libs/utils';
-import { productWeight, REACT_APP_API_URL, resolveImageUrl, ringSize } from '../../libs/config';
+import { productWeight, resolveImageUrl, ringSize } from '../../libs/config';
 import { basketItemsVar, userVar } from '../../apollo/store';
 import { CommentInput, CommentsInquiry } from '../../libs/types/comment/comment.input';
 import { Comment } from '../../libs/types/comment/comment';
@@ -37,7 +37,6 @@ import { sweetErrorHandling, sweetMixinErrorAlert } from '../../libs/sweetAlert'
 import { ProductsInquiry } from '../../libs/types/product/product.input';
 import { ProductCategory } from '../../libs/enums/product.enum';
 import { i18n, useTranslation } from 'next-i18next';
-SwiperCore.use([Autoplay, Navigation, Pagination]);
 
 export const getStaticProps = async ({ locale }: any) => ({
 	props: {
@@ -252,7 +251,7 @@ const ProductDetail: NextPage = ({ initialComment, initialInput, ...props }: any
 		}
 	};
 
-	const toFullImageUrl = (img: string) => (img?.startsWith('http') ? img : `${REACT_APP_API_URL}/${img}`);
+	const toFullImageUrl = (img: string) => resolveImageUrl(img, '/img/product/bigImage.png');
 
 	const handleAdd = (
 		id: string,
@@ -353,7 +352,7 @@ const ProductDetail: NextPage = ({ initialComment, initialInput, ...props }: any
 						<Stack className={'detail-img'}>
 							<Stack className={'sub-images vertical'}>
 								{product?.productImages.map((subImg: string, idx: number) => {
-									const imagePath: string = `${REACT_APP_API_URL}/${subImg}`;
+									const imagePath: string = resolveImageUrl(subImg, '/img/product/bigImage.png');
 									return (
 										<Stack
 											className={`sub-img-box ${slideImage === subImg ? 'active' : ''}`}
@@ -369,7 +368,7 @@ const ProductDetail: NextPage = ({ initialComment, initialInput, ...props }: any
 							{/* Main image on the right */}
 							<Stack className={'main-image'}>
 								<img
-									src={slideImage ? `${REACT_APP_API_URL}/${slideImage}` : '/img/product/bigImage.png'}
+									src={resolveImageUrl(slideImage, '/img/product/bigImage.png')}
 									alt={'main-image'}
 								/>
 							</Stack>
@@ -623,6 +622,7 @@ const ProductDetail: NextPage = ({ initialComment, initialInput, ...props }: any
 
 							<Stack className="cards-box">
 								<Swiper
+									modules={[Autoplay, Navigation, Pagination]}
 									className="similar-products-config-swiper"
 									slidesPerView={2}
 									spaceBetween={20}

@@ -27,7 +27,7 @@ const DualNavigationCards = () => {
 				<div className="nav-card user-card" onClick={() => router.push('/store')}>
 					<h3>{t('Are You Looking For Jewelry?')}</h3>
 					<p>
-						{t('Find your matching jewelry from our extensive collection. We offer the best deals and exceptional service for every customer.')}
+						{t('Browse jewelry by style, material and price.')}
 					</p>
 					<button>
 						{t('Browse Store')}
@@ -42,7 +42,7 @@ const DualNavigationCards = () => {
 				<div className="nav-card seller-card" onClick={handleClick}>
 					<h3>{t('Do You Want To Sell Jewelry?')}</h3>
 					<p>
-						{t('Join our platform to showcase your jewelry and reach more customers. Get the best value from our top-tier jewelry collection.')}
+						{t('Sign in with a store account to list your jewelry.')}
 					</p>
 					<button>
 						{t('List Your Products')}

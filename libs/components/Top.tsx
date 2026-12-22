@@ -151,11 +151,11 @@ const Top = () => {
 					<div className="marquee">
 						<div className="track">
 							<span>✨ {t('Elevate Every Moment with Veloura')}</span>
-							<span>🎁 {t('Best Offers')}</span>
-							<span>🏬 {t('100+ Stores')}</span>
-							<span>👥 {t('Thousands of Happy Users')}</span>
-							<span>🌿 {t('Curated Scents for Every Mood')}</span>
-							<span>💎 {t('Premium Ingredients')}</span>
+							<span>🎁 {t('Browse the catalog')}</span>
+							<span>🏬 {t('Explore stores')}</span>
+							<span>👥 {t('Jewelry community')}</span>
+							<span>🌿 {t('Jewelry care tips')}</span>
+							<span>💎 {t('Explore materials')}</span>
 						</div>
 					</div>
 				</Stack>
@@ -324,22 +324,22 @@ const Top = () => {
 							<div className="top-left">
 								<div className="marquee">
 									<span>✨ {t('Elevate Every Moment with Veloura')}</span>
-									<span>🎁 {t('Best Offers')}</span>
-									<span>🏬 {t('100+ Stores')}</span>
-									<span>💎 {t('Top-notch Brands')}</span>
-									<span>👥 {t('Thousands of Happy Users')}</span>
-									<span>🎁 {t('Aesthetic Gift Sets')}</span>
-									<span>🌿 {t('Curated Scents for Every Mood')}</span>
-									<span>💎 {t('Premium Ingredients')}</span>
+									<span>🎁 {t('Browse the catalog')}</span>
+									<span>🏬 {t('Explore stores')}</span>
+									<span>💎 {t('Jewelry styles')}</span>
+									<span>👥 {t('Jewelry community')}</span>
+									<span>🎁 {t('Gift inspiration')}</span>
+									<span>🌿 {t('Jewelry care tips')}</span>
+									<span>💎 {t('Explore materials')}</span>
 
 									<span>✨ {t('Elevate Every Moment with Veloura')}</span>
-									<span>🎁 {t('Best Offers')}</span>
-									<span>🏬 {t('100+ Stores')}</span>
-									<span>💎 {t('Top-notch Brands')}</span>
-									<span>👥 {t('Thousands of Happy Users')}</span>
-									<span>🎁 {t('Aesthetic Gift Sets')}</span>
-									<span>🌿 {t('Curated Scents for Every Mood')}</span>
-									<span>💎 {t('Premium Ingredients')}</span>
+									<span>🎁 {t('Browse the catalog')}</span>
+									<span>🏬 {t('Explore stores')}</span>
+									<span>💎 {t('Jewelry styles')}</span>
+									<span>👥 {t('Jewelry community')}</span>
+									<span>🎁 {t('Gift inspiration')}</span>
+									<span>🌿 {t('Jewelry care tips')}</span>
+									<span>💎 {t('Explore materials')}</span>
 								</div>
 							</div>
 						</div>

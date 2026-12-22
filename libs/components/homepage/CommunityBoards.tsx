@@ -92,7 +92,7 @@ const CommunityBoards = () => {
                   {t('There are no articles available at the moment')}
                 </strong>
                 <p>
-                  {t('It is a long established fact that a reader will be distracted by the readable content of a page when looking at its layout. The point of using Lorem Ipsum is that it has a more-or-less normal.')}
+                  {t('Please check back later.')}
                 </p>
                 <div onClick={() => router.push("/")}>
                   <h2>{t('Back to Home')}</h2>

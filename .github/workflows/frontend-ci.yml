@@ -3,7 +3,7 @@ on:
   pull_request:
     branches: [develop]
   push:
-    branches: [dot/veloura-live-hotfix-20261222]
+    branches: [dot/veloura-live-hotfix-20261222, dot/veloura-next16-20261222]
 permissions:
   contents: read
 concurrency:
@@ -28,3 +28,18 @@ jobs:
       - run: npm run test:offline
       - run: npx tsc --noEmit --incremental false
       - run: npm run build
+      - name: Report production build size
+        run: du -sh .next .next/static
+      - name: Mock-only storefront browser regression
+        run: CHROME_PATH="$(command -v google-chrome || command -v chromium)" npm run test:browser
+      - name: Inspect existing lint debt (diagnostic only)
+        if: always()
+        continue-on-error: true
+        run: npm run lint -- --format json > lint-report.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lint-report
+          path: lint-report.json
+          retention-days: 1
+          if-no-files-found: ignore

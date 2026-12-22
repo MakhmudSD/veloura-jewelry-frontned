@@ -8,7 +8,7 @@ import { useRouter } from 'next/router';
 import { useReactiveVar } from '@apollo/client';
 import Link from 'next/link';
 import { Product } from '../../types/product/product';
-import { REACT_APP_API_URL, topProductRank } from '../../config';
+import { resolveImageUrl, topProductRank } from '../../config';
 import { formatterStr } from '../../utils';
 import { basketItemsVar, userVar } from '../../../apollo/store';
 import useDeviceDetect from '../../hooks/useDeviceDetect';
@@ -27,8 +27,10 @@ const ProductCard = ({
 	likeProductHandler,
 	myFavorites,
 	recentlyVisited,
-	user = useReactiveVar(userVar),
+	user: explicitUser,
 }: ProductCardType) => {
+	const sessionUser = useReactiveVar(userVar);
+	const user = explicitUser ?? sessionUser;
 	const device = useDeviceDetect();
 	const router = useRouter();
 	const { t } = useTranslation('common');
@@ -38,9 +40,9 @@ const ProductCard = ({
 	const [stars, setStars] = useState<number>(0);
 
 	const image1 = product?.productImages?.[0]
-		? `${REACT_APP_API_URL}/${product?.productImages[0]}`
+		? resolveImageUrl(product.productImages[0], '/img/banner/header1.svg')
 		: '/img/banner/header1.svg';
-	const image2 = product?.productImages?.[1] ? `${REACT_APP_API_URL}/${product?.productImages[1]}` : image1;
+	const image2 = product?.productImages?.[1] ? resolveImageUrl(product.productImages[1], image1) : image1;
 
 	useEffect(() => {
 		if (product) {

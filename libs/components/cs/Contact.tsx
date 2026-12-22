@@ -1,134 +1,58 @@
-import { Box, Button, Container, Stack, TextField, Typography } from '@mui/material';
-import { useState } from 'react';
-import { useMutation } from '@apollo/client';
+import { Alert, Box, Button, Container, Stack, TextField, Typography } from '@mui/material';
+import { useRef, useState, type FormEvent } from 'react';
+import { useMutation, useReactiveVar } from '@apollo/client';
+import Link from 'next/link';
 import { CREATE_CONTACT } from '../../../apollo/user/mutation';
-import { sweetTopSmallSuccessAlert, sweetMixinErrorAlert } from '../../sweetAlert';
+import { userVar } from '../../../apollo/store';
 import { CreateContactInput } from '../../types/contact/contact';
 
+const empty: CreateContactInput = { name: '', email: '', subject: '', message: '' };
+const limits = { name: 100, email: 254, subject: 200, message: 4000 };
+
 const ContactPage = () => {
-  const [formData, setFormData] = useState<CreateContactInput>({
-    name: '',
-    email: '',
-    subject: '',
-    message: '',
-  });
+  const user = useReactiveVar(userVar);
+  const [formData, setFormData] = useState<CreateContactInput>(empty);
+  const [status, setStatus] = useState<'sent' | 'invalid' | 'unknown' | null>(null);
+  const busy = useRef(false);
+  const [createContact, { loading }] = useMutation(CREATE_CONTACT, { context: { silentErrors: true } });
+  const allowed = !!user?._id && ['USER', 'STORE'].includes(user.memberType);
 
-  const [createContact, { loading }] = useMutation(CREATE_CONTACT);
-
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value });
-  };
-
-  const handleSubmit = async () => {
-    try {
-      await createContact({ variables: { createContactInput: formData } });
-      sweetTopSmallSuccessAlert('Your message has been sent!');
-      setFormData({ name: '', email: '', subject: '', message: '' });
-    } catch (err: any) {
-      sweetMixinErrorAlert(err.message || 'Something went wrong.');
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!allowed || busy.current) return;
+    const input = {name: formData.name.trim(), email: formData.email.trim(), subject: formData.subject.trim(), message: formData.message.trim()};
+    if (Object.entries(input).some(([key, value]) => !value || value.length > limits[key as keyof typeof limits]) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email)) {
+      setStatus('invalid'); return;
     }
+    busy.current = true;
+    setStatus(null);
+    try {
+      const result = await createContact({ variables: { createContactInput: input } });
+      if (typeof result.data?.createContact?._id !== 'string') throw new Error('No confirmed inquiry receipt');
+      setFormData(empty);
+      setStatus('sent');
+    } catch {
+      setStatus('unknown');
+    } finally { busy.current = false; }
   };
 
   return (
-    <Box sx={{ backgroundColor: '#faf8f5', py: 10 }}>
-      <Container maxWidth="lg">
-        <Typography
-          variant="h4"
-          fontWeight="bold"
-          sx={{
-            fontFamily: 'Playfair Display',
-            color: '#2e2424',
-            mb: 4,
-            textAlign: 'center',
-          }}
-        >
-          We're Always Here To Assist
-        </Typography>
-
-        <Stack direction={{ xs: 'column', md: 'row' }} spacing={5}>
-          {/* Form Side */}
-          <Box flex={1}>
-            <Stack spacing={3}>
-              <TextField
-                name="name"
-                label="Your Name"
-                variant="outlined"
-                fullWidth
-                value={formData.name}
-                onChange={handleChange}
-              />
-              <TextField
-                name="email"
-                label="Your Email"
-                type="email"
-                variant="outlined"
-                fullWidth
-                value={formData.email}
-                onChange={handleChange}
-              />
-              <TextField
-                name="subject"
-                label="Subject"
-                variant="outlined"
-                fullWidth
-                value={formData.subject}
-                onChange={handleChange}
-              />
-              <TextField
-                name="message"
-                label="Message"
-                multiline
-                rows={1}
-                variant="outlined"
-                fullWidth
-                value={formData.message}
-                onChange={handleChange}
-              />
-
-              <Box textAlign="right">
-                <Button
-                  variant="contained"
-                  sx={{
-                    px: 4,
-                    py: 1.5,
-                    borderRadius: 2,
-                    background: 'linear-gradient(135deg, #b08a60, #a77f54)',
-                    fontWeight: 'bold',
-                    color: '#fff',
-                    '&:hover': {
-                      background: 'linear-gradient(135deg, #a77f54, #8f6843)',
-                    },
-                  }}
-                  onClick={handleSubmit}
-                  disabled={loading}
-                >
-                  {loading ? 'Sending...' : 'Send Message'}
-                </Button>
-              </Box>
-            </Stack>
-          </Box>
-
-          {/* Static Info Side */}
-          <Box flex={1} sx={{ backgroundColor: '#f5f1ec', borderRadius: 4, p: 4 }}>
-            <Typography variant="h6" fontFamily="Playfair Display" mb={2} color="#2e2424">
-              Our Address
-            </Typography>
-            <Typography variant="body2" mb={3}>
-            74-16 Itaewon-ro 27ga-gil,  Yongsan-gu, Seoul, 04349, South Korea         
-            </Typography>
-            <Typography variant="h6" fontFamily="Playfair Display" mb={2} color="#2e2424">
-              Contact Details
-            </Typography>
-            <Typography variant="body2">010 9380 7522</Typography>
-            <Typography variant="body2" mb={3}>makhwork15@gmail.com</Typography>
-
-            <Typography variant="h6" fontFamily="Playfair Display" mb={2} color="#2e2424">
-              Opening Hours
-            </Typography>
-            <Typography variant="body2">Monday to Friday • 09:00 to 21:00</Typography>
-            <Typography variant="body2">Saturday & Sunday • 12:00 to 20:00</Typography>
-          </Box>
-        </Stack>
+    <Box sx={{ backgroundColor: '#faf8f5', py: {xs: 3, md: 6} }}>
+      <Container maxWidth="sm">
+        <Typography variant="h5" fontWeight="bold" sx={{ mb: 2, textAlign: 'center' }}>Contact Veloura</Typography>
+        {!allowed ? <Alert severity="info">Sign in with a customer or store account to send an in-app inquiry. <Link href="/account/join">Sign in</Link></Alert> : (
+          <Stack component="form" spacing={2} onSubmit={handleSubmit}>
+            <Typography>Send an inquiry through Veloura. Do not include card details, passwords or sensitive information.</Typography>
+            <TextField required name="name" label="Your Name" fullWidth value={formData.name} inputProps={{maxLength: limits.name}} onChange={event => setFormData(prev => ({...prev, name: event.target.value}))} />
+            <TextField required name="email" label="Your Email" type="email" fullWidth value={formData.email} inputProps={{maxLength: limits.email}} onChange={event => setFormData(prev => ({...prev, email: event.target.value}))} />
+            <TextField required name="subject" label="Subject" fullWidth value={formData.subject} inputProps={{maxLength: limits.subject}} onChange={event => setFormData(prev => ({...prev, subject: event.target.value}))} />
+            <TextField required name="message" label="Message" multiline minRows={4} fullWidth value={formData.message} inputProps={{maxLength: limits.message}} onChange={event => setFormData(prev => ({...prev, message: event.target.value}))} />
+            {status === 'sent' && <Alert severity="success">Your inquiry was recorded.</Alert>}
+            {status === 'invalid' && <Alert severity="warning">Complete all fields with a valid email address.</Alert>}
+            {status === 'unknown' && <Alert severity="warning">Unable to confirm your inquiry was recorded. Your message was kept. Please check before trying again.</Alert>}
+            <Button type="submit" variant="contained" disabled={loading}>{loading ? 'Sending…' : 'Send inquiry'}</Button>
+          </Stack>
+        )}
       </Container>
     </Box>
   );

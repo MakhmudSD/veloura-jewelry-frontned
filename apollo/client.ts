@@ -33,6 +33,7 @@ const authLink = new ApolloLink((operation, forward) => {
 
 const httpLink = createUploadLink({
   uri: REACT_APP_API_GRAPHQL_URL,
+  headers: { 'apollo-require-preflight': 'true' },
 }) as unknown as ApolloLink;
 
 const errorLink = onError(({ graphQLErrors, networkError, operation }) => {
