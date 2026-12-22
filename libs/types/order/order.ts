@@ -7,6 +7,7 @@ export interface Order {
 	orderTotal: number;
 	orderDelivery: number;
 	orderStatus: OrderStatus;
+	inventoryState?: 'NONE' | 'RESERVED' | 'CONSUMED' | 'RELEASED' | null;
 	orderItems?: OrderItem[]; // this fixes the CannotDetermineOutputTypeError
 	memberId: string;
 	createdAt: Date;

@@ -125,8 +125,8 @@ export const LIKE_TARGET_MEMBER = gql`
 
 // --- Create Order ---
 export const CREATE_ORDER = gql`
- mutation CreateOrder($input: [OrderItemInput!]!) {
-  createOrder(input: $input) {
+ mutation CreateOrder($input: [OrderItemInput!]!, $requestId: String) {
+  createOrder(input: $input, requestId: $requestId) {
     _id
     orderTotal
     orderDelivery
@@ -147,6 +147,13 @@ export const CREATE_ORDER = gql`
   }
 }`;
   
+// Explicitly arbitrate unresolved requests against the same durable server key.
+export const ABANDON_ORDER_ATTEMPT = gql`
+  mutation AbandonOrderAttempt($requestId: String!) {
+    abandonOrderAttempt(requestId: $requestId) { status order { _id orderTotal } }
+  }
+`;
+
 // --- Update Order ---
 
 export const UPDATE_ORDER = gql`

@@ -145,3 +145,59 @@ test('catalog image URLs preserve backend media and local fallback, reject unsaf
   assert.equal(resolveImageUrl('//example.invalid/fixture.jpeg', '/fallback'), '/fallback');
   assert.equal(resolveImageUrl('javascript:alert(1)', '/fallback'), '/fallback');
 });
+
+test('checkout attempt is persisted before submission, scoped by member and frozen across reload', () => {
+  const { beginAttempt, readAttempt, clearAttempt, sameCart } = require('../libs/checkout/attempt.ts');
+  const values = new Map();
+  const storage = { getItem:key=>values.get(key)??null, setItem:(key,value)=>values.set(key,value), removeItem:key=>values.delete(key) };
+  const id = '00000000-0000-4000-8000-000000000001';
+  const rows = [{productId:'p1',itemQuantity:2,itemPrice:10},{productId:'p2',itemQuantity:1,itemPrice:5}];
+  const attempt = beginAttempt(storage,'buyer-a',rows,()=>id);
+  assert.deepEqual(readAttempt(storage,'buyer-a'),attempt);
+  assert.equal(readAttempt(storage,'buyer-b'),null);
+  assert.throws(()=>beginAttempt(storage,'buyer-a',rows,()=>id));
+  assert.equal(sameCart(rows,[...rows].reverse()),true);
+  assert.equal(sameCart(rows,[{...rows[0],itemQuantity:3},rows[1]]),false);
+  clearAttempt(storage,'buyer-a','wrong'); assert.deepEqual(readAttempt(storage,'buyer-a'),attempt);
+  clearAttempt(storage,'buyer-a',id); assert.equal(readAttempt(storage,'buyer-a'),null);
+  assert.throws(()=>beginAttempt({...storage,setItem(){throw Error('storage blocked')}},'buyer-a',rows,()=>id));
+  assert.throws(()=>beginAttempt(storage,'buyer-a',rows,()=> 'not-uuid'));
+});
+
+test('admin fulfillment actions reflect actual reservation state, never imply payment', () => {
+  const { allowedFulfillmentActions, fulfillmentLabel } = require('../libs/checkout/fulfillment.ts');
+  const row = {_id:'test',orderStatus:'PAUSE',inventoryState:'NONE'};
+  assert.deepEqual(allowedFulfillmentActions(row),['process','cancel']);
+  assert.deepEqual(allowedFulfillmentActions({...row,orderStatus:'PROCESS',inventoryState:'RESERVED'}),['finish','cancel']);
+  assert.deepEqual(allowedFulfillmentActions({...row,orderStatus:'PROCESS',inventoryState:null}),['cancel']);
+  assert.match(fulfillmentLabel({...row,orderStatus:'PROCESS',inventoryState:null}),/unverified/);
+  for(const state of ['FINISH','CANCEL','DELETE'])assert.deepEqual(allowedFulfillmentActions({...row,orderStatus:state}),[]);
+  assert.doesNotMatch(fulfillmentLabel(row),/paid/i);
+});
+
+test('available stock is never invented and cart additions respect actual available units and 99 cap',()=>{
+ const {availableStock,canAddToCart}=require('../libs/checkout/fulfillment.ts');
+ assert.equal(availableStock({productStatus:'AVAILABLE',productStock:0}),0);
+ assert.equal(availableStock({productStatus:'SOLD',productStock:20}),0);
+ assert.equal(availableStock({productStatus:'AVAILABLE',productStock:1.5}),0);
+ assert.equal(canAddToCart({productStatus:'AVAILABLE',productStock:1},1,1),false);
+ assert.equal(canAddToCart({productStatus:'AVAILABLE',productStock:200},99,1),false);
+ assert.equal(canAddToCart({productStatus:'AVAILABLE',productStock:2},1,1),true);
+});
+
+test('only durable arbitration states permit unlocking an ambiguous attempt', () => {
+  const {confirmedAttemptResolution,currentCheckoutSession}=require('../libs/checkout/order.ts');
+  assert.deepEqual(confirmedAttemptResolution({status:'ABANDONED',order:null}),{status:'ABANDONED'});
+  assert.deepEqual(confirmedAttemptResolution({status:'COMMITTED',order:{_id:'fixture',orderTotal:0}}),{status:'COMMITTED',receipt:{orderId:'fixture',total:0}});
+  for(const malformed of [null,{}, {status:'ABANDONED'}, {status:'ABANDONED',order:{_id:'fixture',orderTotal:0}}, {status:'COMMITTED',order:null}, {status:'COMMITTED',order:{_id:'fixture',orderTotal:'0'}},{status:'UNKNOWN',order:null}]) assert.equal(confirmedAttemptResolution(malformed),null);
+  assert.equal(currentCheckoutSession('a',true,{_id:'b',memberType:'USER'}),false);
+  assert.equal(currentCheckoutSession('a',false,{_id:'a',memberType:'USER'}),false);
+  assert.equal(currentCheckoutSession('a',true,{_id:'a',memberType:'ADMIN'}),false);
+  assert.equal(currentCheckoutSession('a',true,{_id:'a',memberType:'USER'}),true);
+});
+
+test('seller must enter stock explicitly; zero is valid but empty/fractional/overflow are not',()=>{
+ const {validAvailableStockInput}=require('../libs/checkout/fulfillment.ts');
+ assert.equal(validAvailableStockInput(0),true);assert.equal(validAvailableStockInput(15),true);
+ for(const bad of [undefined,null,'', '0', -1,1.5,Infinity,NaN,2147483648])assert.equal(validAvailableStockInput(bad),false);
+});

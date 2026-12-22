@@ -95,6 +95,7 @@ export const GET_MY_ORDERS = gql`
       orderTotal
       orderDelivery
       orderStatus
+      inventoryState
       createdAt
       orderItems {
         _id

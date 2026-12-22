@@ -1,7 +1,7 @@
 import moment from 'moment';
 import React, { useState } from 'react';
 import { NextPage } from 'next';
-import { Pagination, Stack, Typography, Button, LinearProgress, Box } from '@mui/material';
+import { Alert, Pagination, Stack, Typography, Button, LinearProgress, Box } from '@mui/material';
 import useDeviceDetect from '../../hooks/useDeviceDetect';
 import { useMutation, useQuery, useReactiveVar } from '@apollo/client';
 import { T } from '../../types/common';
@@ -14,6 +14,7 @@ import { OrderInquiry } from '../../types/order/order.input';
 import { Order } from '../../types/order/order';
 import { OrderStatus } from '../../enums/order.enum';
 
+import { fulfillmentLabel } from '../../checkout/fulfillment';
 import { resolveImageUrl } from '../../config';
 import {useEffect} from 'react';
 
@@ -154,10 +155,20 @@ const MyOrders: NextPage = ({ initialInput }: any) => {
 
   const filteredOrders = (orders || []).filter(matchesActiveTab);
 
-  const pageCount = Math.max(1, Math.ceil(filteredOrders.length / (searchFilter.limit || 1)));
+
 
   if (device === 'mobile') {
-    return <div>VELOURA PRODUCTS MOBILE</div>;
+    return <Stack spacing={2} sx={{p:2}}>
+      <Typography variant="h5">My Orders</Typography>
+      <Alert severity="info">Demo order records. No payment was made.</Alert>
+      <Stack direction="row"><Button onClick={() => changeStatusHandler(OrderStatus.PROCESS)}>Pending / processing</Button><Button onClick={() => changeStatusHandler(OrderStatus.FINISH)}>Completed / cancelled</Button></Stack>
+      {getOrdersLoading ? <Typography>Loading orders…</Typography> : getOrdersError ? <Alert severity="warning">Orders could not be loaded. <Button onClick={() => void getOrdersRefetch()}>Try again</Button></Alert> : !filteredOrders.length ? <Typography>No orders on this page.</Typography> : filteredOrders.map(order => <Stack key={order._id} sx={{border:'1px solid #ddd',p:2}} spacing={1}>
+        <Typography>{titleFromOrder(order)}</Typography><Typography>Order reference: {order._id}</Typography><Typography>{fulfillmentLabel(order)}</Typography><Typography>₩{order.orderTotal?.toLocaleString()}</Typography>
+        {(order.orderStatus === OrderStatus.PAUSE || order.orderStatus === OrderStatus.PROCESS) && <Button onClick={() => void cancelOrderHandler(order._id)}>Cancel</Button>}
+        {(order.orderStatus === OrderStatus.FINISH || order.orderStatus === OrderStatus.CANCEL) && <Button color="error" onClick={() => void deleteOrderHandler(order._id)}>Delete</Button>}
+      </Stack>)}
+      <Stack direction="row"><Button disabled={searchFilter.page<=1||getOrdersLoading} onClick={()=>setSearchFilter(prev=>({...prev,page:prev.page-1}))}>Previous</Button><Typography>Page {searchFilter.page}</Typography><Button disabled={orders.length<(searchFilter.limit||5)||getOrdersLoading} onClick={()=>setSearchFilter(prev=>({...prev,page:prev.page+1}))}>Next</Button></Stack>
+    </Stack>;
   }
 
   return (
@@ -196,10 +207,10 @@ const MyOrders: NextPage = ({ initialInput }: any) => {
           </Stack>
 
           {/* Rows */}
-          {filteredOrders?.length === 0 ? (
+          {getOrdersLoading ? <Typography>Loading orders…</Typography> : getOrdersError ? <Alert severity="warning">Orders could not be loaded. <Button onClick={()=>void getOrdersRefetch()}>Try again</Button></Alert> : filteredOrders?.length === 0 ? (
             <div className={'no-data'}>
               <img src="/img/icons/icoAlert.svg" alt="" />
-              <p>No order found!</p>
+              <p>No matching orders on this page.</p>
             </div>
           ) : (
             filteredOrders.map((order: any) => {
@@ -295,7 +306,7 @@ const MyOrders: NextPage = ({ initialInput }: any) => {
 
                   {/* Column 3: Status + progress */}
                   <Stack className="row-text status" sx={{ minWidth: 160 }}>
-                    <Typography>{label}</Typography>
+                    <Typography>{fulfillmentLabel(order)}</Typography>
                     <LinearProgress variant="determinate" value={progress} sx={{ mt: 1 }} />
                   </Stack>
 
@@ -308,23 +319,11 @@ const MyOrders: NextPage = ({ initialInput }: any) => {
             })
           )}
 
-          {/* Pagination (centered) */}
-          {filteredOrders.length !== 0 && (
-            <Stack className="pagination-config">
-              <Stack className="pagination-box">
-                <Pagination
-                  count={pageCount}
-                  page={searchFilter.page}
-                  shape="circular"
-                  color="primary"
-                  onChange={paginationHandler}
-                />
-              </Stack>
-              <Stack className="total-result">
-                <Typography>Showing {filteredOrders.length} orders</Typography>
-              </Stack>
-            </Stack>
-          )}
+          <Stack className="pagination-config" direction="row" spacing={2} alignItems="center">
+            <Button disabled={searchFilter.page <= 1 || getOrdersLoading} onClick={()=>setSearchFilter(prev=>({...prev,page:prev.page-1}))}>Previous</Button>
+            <Typography>Page {searchFilter.page}</Typography>
+            <Button disabled={orders.length < (searchFilter.limit || 5) || getOrdersLoading} onClick={()=>setSearchFilter(prev=>({...prev,page:prev.page+1}))}>Next</Button>
+          </Stack>
         </Stack>
       </Stack>
     </div>
