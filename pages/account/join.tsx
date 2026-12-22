@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { NextPage } from 'next';
 import withLayoutBasic from '../../libs/components/layout/LayoutBasic';
 import useDeviceDetect from '../../libs/hooks/useDeviceDetect';
@@ -34,6 +34,12 @@ const Join: NextPage = () => {
 	const router = useRouter();
 	const device = useDeviceDetect();
 	const { t } = useTranslation();
+
+	const submitting = useRef(false);
+	const safeReferrer = () => {
+		const path = router.query.referrer;
+		return typeof path === 'string' && /^\/(?![\/\\])[^\\]*$/.test(path) ? path : '/';
+	};
 
 	/** Tabs */
 	const [activeTab, setActiveTab] = useState<'login' | 'signup'>('login');
@@ -93,30 +99,34 @@ const Join: NextPage = () => {
 	};
 
 	const doLogin = useCallback(async () => {
+		if (submitting.current) return;
 		if (!loginValid) {
 			if (!loginInput.agree) nudgeGlow(setLoginGlow);
 			return;
 		}
+		submitting.current = true;
 		try {
 			await logIn(loginInput.nick.trim(), loginInput.password);
-			await router.push(`${router.query.referrer ?? '/'}`);
+			await router.push(safeReferrer());
 		} catch (err: any) {
 			await sweetMixinErrorAlert(err.message);
-		}
-	}, [loginInput, loginValid]);
+		} finally { submitting.current = false; }
+	}, [loginInput, loginValid, router.query.referrer]);
 
 	const doSignUp = useCallback(async () => {
+		if (submitting.current) return;
 		if (!signupValid) {
 			if (!signupInput.agree) nudgeGlow(setSignupGlow);
 			return;
 		}
+		submitting.current = true;
 		try {
 			await signUp(signupInput.nick.trim(), signupInput.password, phoneE164, signupInput.type);
-			await router.push(`${router.query.referrer ?? '/'}`);
+			await router.push(safeReferrer());
 		} catch (err: any) {
 			await sweetMixinErrorAlert(err.message);
-		}
-	}, [signupInput, signupValid, phoneE164]);
+		} finally { submitting.current = false; }
+	}, [signupInput, signupValid, phoneE164, router.query.referrer]);
 
 	return (
 		<Stack className="join-page">

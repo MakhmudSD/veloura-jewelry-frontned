@@ -32,32 +32,6 @@ const Filter = (props: FilterType) => {
 		productBarter: 'Barter',
 	};
 
-	useEffect(() => {
-		const handler = setTimeout(() => {
-			const cleanedSearch = { ...searchFilter.search };
-			(Object.keys(cleanedSearch) as (keyof typeof cleanedSearch)[]).forEach((key) => {
-				const value = cleanedSearch[key];
-				
-				if (Array.isArray(value) && value.length === 0) {
-				  delete cleanedSearch[key];
-				}
-			  });
-			  
-
-			router.replace(
-				{
-					pathname: '/product',
-					query: {
-						input: JSON.stringify({ ...searchFilter, search: cleanedSearch }),
-					},
-				},
-				undefined,
-				{ scroll: false, shallow: true },
-			);
-		}, 400);
-
-		return () => clearTimeout(handler);
-	}, [searchFilter]);
 
 	const toggleFilter = (filterName: string) => {
 		setOpenFilter((prev) => (prev === filterName ? null : filterName));

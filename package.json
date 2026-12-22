@@ -8,7 +8,8 @@
 		"build": "next build",
 		"start": "next start -p ${PORT:-3000}",
 		"lint": "next lint",
-		"changelog": "standard-version --skip.tag"
+		"changelog": "standard-version --skip.tag",
+		"test:offline": "node --test tests/*.test.cjs"
 	},
 	"dependencies": {
 		"@apollo/client": "^3.5.10",

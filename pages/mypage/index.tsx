@@ -20,9 +20,6 @@ import { serverSideTranslations } from 'next-i18next/serverSideTranslations';
 import AddNewProduct from '../../libs/components/mypage/AddNewProduct';
 import { SUBSCRIBE, UNSUBSCRIBE, LIKE_TARGET_MEMBER } from '../../apollo/user/mutation';
 import { Messages } from '../../libs/config';
-import { CREATE_NOTIFICATION } from '../../apollo/user/mutation';
-import { CreateNotificationInput } from '../../libs/types/notification/notification';
-import { NotificationGroup, NotificationType } from '../../libs/enums/notification.enum';
 import MyOrders from '../../libs/components/mypage/MyOrders';
 export const getStaticProps = async ({ locale }: any) => ({
 	props: {
@@ -40,7 +37,6 @@ const MyPage: NextPage = () => {
 	const [subscribe, { loading: subscribing }] = useMutation(SUBSCRIBE);
 	const [unsubscribe] = useMutation(UNSUBSCRIBE);
 	const [likeTargetMember] = useMutation(LIKE_TARGET_MEMBER);
-	const [createNotification] = useMutation(CREATE_NOTIFICATION);
 
 	/** LIFECYCLES **/
 	useEffect(() => {
@@ -56,13 +52,6 @@ const MyPage: NextPage = () => {
 			);
 		}
 	}, [category, router]);
-	/** HANDLERS **/
-
-	const notifyMember = async (input: CreateNotificationInput) => {
-		try {
-			await createNotification({ variables: { input } });
-		} catch (_e) {}
-	};
 
 
 	const subscribeHandler = async (id: string, refetch: any, query: any) => {
@@ -77,17 +66,6 @@ const MyPage: NextPage = () => {
 		});
 	
 		await sweetTopSmallSuccessAlert('Subscribed successfully', 800);
-
-		if (id !== user._id) {
-			void notifyMember({
-				notificationType: NotificationType.FOLLOW,
-				notificationGroup: NotificationGroup.MEMBER,
-				notificationTitle: 'New follower',
-				notificationDesc: `${user.memberNick ?? 'Someone'} started following you.`,
-				authorId: user._id,
-				receiverId: id,
-			});
-		}
 
 		await refetch({ input: { ...query } });
 	} catch (err: any) {
@@ -127,16 +105,6 @@ const MyPage: NextPage = () => {
 			await likeTargetMember({ variables: { input: id } });
 			await sweetTopSmallSuccessAlert('Liked successfully', 800);
 			await refetch({ input: query });
-			if (id !== user._id) {
-				void notifyMember({
-					notificationType: NotificationType.FOLLOW,
-					notificationGroup: NotificationGroup.MEMBER,
-					notificationTitle: 'New like',
-					notificationDesc: `${user.memberNick ?? 'Someone'} liked your profile.`,
-					authorId: user._id,
-					receiverId: id,
-				});
-			}
 		} catch (err: any) {
 			sweetErrorHandling(err).then();
 		}

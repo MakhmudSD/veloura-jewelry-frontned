@@ -33,7 +33,6 @@ export const GET_STORES = gql`
             deletedAt
             createdAt
             updatedAt
-            accessToken
             meLiked {
                 memberId
                 likeRefId
@@ -73,7 +72,6 @@ export const GET_MEMBER = gql(`
         deletedAt
         createdAt
         updatedAt
-        accessToken
         meFollowed {
 					followingId
 					followerId
@@ -174,7 +172,6 @@ export const GET_PRODUCT = gql`
 				deletedAt
 				createdAt
 				updatedAt
-				accessToken
 			}
 			meLiked {
 				memberId
@@ -240,7 +237,6 @@ export const GET_PRODUCTS = gql`
 					deletedAt
 					createdAt
 					updatedAt
-					accessToken
 				}
 				meLiked {
 					memberId
@@ -347,7 +343,6 @@ export const GET_FAVORITES = gql`
 					deletedAt
 					createdAt
 					updatedAt
-					accessToken
 				}
 			}
 			metaCounter {
@@ -412,7 +407,6 @@ export const GET_VISITED = gql`
 					deletedAt
 					createdAt
 					updatedAt
-					accessToken
 				}
 			}
 			metaCounter {
@@ -665,7 +659,6 @@ export const GET_MEMBER_FOLLOWINGS = gql`
 					deletedAt
 					createdAt
 					updatedAt
-					accessToken
 				}
 				meLiked {
 					memberId

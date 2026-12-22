@@ -10,6 +10,7 @@ import { T } from '../../types/common';
 import { ProductsInquiry } from '../../types/product/product.input';
 import { Product } from '../../types/product/product';
 import TrendProductCard from './TrendProductCard';
+import CatalogStatus from '../common/CatalogStatus';
 import { useRouter } from 'next/router';
 import { userVar } from '../../../apollo/store';
 import { sweetMixinErrorAlert } from '../../sweetAlert';
@@ -38,7 +39,7 @@ const TrendProducts = (props: TrendProductsProps) => {
 
   const [trendProducts, setTrendProducts] = useState<Product[]>([]);
   const [searchFilter] = useState<ProductsInquiry>(
-    router?.query?.input ? JSON.parse(router?.query?.input as string) : initialInput,
+    initialInput,
   );
 
   /** APOLLO **/
@@ -46,9 +47,11 @@ const TrendProducts = (props: TrendProductsProps) => {
   const {
     loading: getProductsLoading,
     data: getProductsData,
+    error: getProductsError,
     refetch: getProductsRefetch,
   } = useQuery(GET_PRODUCTS, {
     fetchPolicy: 'cache-and-network',
+    context: { silentErrors: true },
     variables: { input: initialInput },
     notifyOnNetworkStatusChange: true,
   });
@@ -99,21 +102,8 @@ const TrendProducts = (props: TrendProductsProps) => {
           </Stack>
 
           <Stack className={'card-box'}>
-            {isLoading ? (
-              <Box className="empty-list">
-                <Box className="empty-list-content">
-                  <img src="/img/icons/empty.png" alt="" />
-                  <strong>{t('Loading products…') as string}</strong>
-                </Box>
-              </Box>
-            ) : !hasData ? (
-              <Box component={'div'} className={'empty-list'}>
-                <Box className={'empty-list-content'}>
-                  <img src="/img/icons/empty.png" alt="" />
-                  <span>{t('OOPS') as string}</span>
-                  <strong>{t('There are no products available at the moment') as string}</strong>
-                </Box>
-              </Box>
+            {getProductsError || !hasData ? (
+              <CatalogStatus loading={isLoading} failed={!!getProductsError} count={trendProducts.length} retry={() => { void getProductsRefetch().catch(() => undefined); }} />
             ) : (
               <Swiper
                 className="trend-product-swiper"
@@ -168,17 +158,8 @@ const TrendProducts = (props: TrendProductsProps) => {
         <Stack className={'card-box'}>
           <div className="swiper-button-prev"></div>
 
-          {trendProducts.length === 0 ? (
-            <Box component={'div'} className={'empty-list'}>
-              <Box className={'empty-list-content'}>
-                <img src="/img/icons/empty.png" alt="" />
-                <span>{t('OOPS') as string}</span>
-                <strong>{t('There are no products available at the moment') as string}</strong>
-                <p>
-                  {t('It is a long established fact that a reader will be distracted by the readable content of a page when looking at its layout. The point of using Lorem Ipsum is that it has a more-or-less normal.')}
-                </p>
-              </Box>
-            </Box>
+          {getProductsError || trendProducts.length === 0 ? (
+            <CatalogStatus loading={getProductsLoading} failed={!!getProductsError} count={trendProducts.length} retry={() => { void getProductsRefetch().catch(() => undefined); }} />
           ) : (
             <Swiper
               className="trend-product-swiper"

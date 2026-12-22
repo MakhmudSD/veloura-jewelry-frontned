@@ -1,4 +1,4 @@
-import React, { ChangeEvent, MouseEvent, useEffect, useState } from 'react';
+import React, { ChangeEvent, MouseEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { NextPage } from 'next';
 import {
 	Box,
@@ -17,6 +17,9 @@ import CancelRoundedIcon from '@mui/icons-material/CancelRounded';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import useDeviceDetect from '../../libs/hooks/useDeviceDetect';
 import withLayoutBasic from '../../libs/components/layout/LayoutBasic';
+import CatalogStatus from '../../libs/components/common/CatalogStatus';
+import { readCatalogInput } from '../../libs/catalog/queryState';
+import { resolveImageUrl } from '../../libs/config';
 import Filter from '../../libs/components/product/Filter';
 import { useRouter } from 'next/router';
 import { ProductsInquiry } from '../../libs/types/product/product.input';
@@ -27,12 +30,10 @@ import { Direction, Message } from '../../libs/enums/common.enum';
 import { GET_PRODUCTS } from '../../apollo/user/query';
 import { useMutation, useQuery } from '@apollo/client';
 import ProductCard from '../../libs/components/product/ProductCard';
-import { CREATE_NOTIFICATION, LIKE_TARGET_PRODUCT } from '../../apollo/user/mutation';
+import { LIKE_TARGET_PRODUCT } from '../../apollo/user/mutation';
 import { T } from '../../libs/types/common';
 import { userVar } from '../../apollo/store';
 import { sweetMixinErrorAlert } from '../../libs/sweetAlert';
-import { CreateNotificationInput } from '../../libs/types/notification/notification';
-import { NotificationGroup, NotificationType } from '../../libs/enums/notification.enum';
 import { i18n, useTranslation } from 'next-i18next';
 
 export const getStaticProps = async ({ locale }: any) => ({
@@ -45,20 +46,29 @@ const ProductList: NextPage = ({ initialInput, ...props }: any) => {
 	const device = useDeviceDetect();
 	const router = useRouter();
 	const { t } = useTranslation('common');
-	const [searchFilter, setSearchFilter] = useState<ProductsInquiry>(
-		router?.query?.input ? JSON.parse(router?.query?.input as string) : initialInput,
-	);
-	const [products, setProducts] = useState<Product[]>([]);
-	const [total, setTotal] = useState<number>(0);
-	const [currentPage, setCurrentPage] = useState<number>(1);
+	const searchFilter = useMemo(() => readCatalogInput(router.query.input, initialInput), [router.query.input, initialInput]);
+	const searchFilterRef = useRef(searchFilter);
+	searchFilterRef.current = searchFilter;
+	const setSearchFilter: React.Dispatch<React.SetStateAction<ProductsInquiry>> = (value) => {
+		const next = typeof value === 'function' ? value(searchFilterRef.current) : value;
+		if (JSON.stringify(next) === JSON.stringify(searchFilterRef.current)) return;
+		searchFilterRef.current = next;
+		void router.replace({ pathname: '/product', query: { input: JSON.stringify(next) } }, undefined, { shallow: true, scroll: false }).catch(() => undefined);
+	};
 	const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
 	const [sortingOpen, setSortingOpen] = useState(false);
 	const [filterSortName, setFilterSortName] = useState('Recommendations');
-	const [searchText, setSearchText] = useState<string>('');
+	const [searchText, setSearchText] = useState<string>(searchFilter.search.text ?? '');
+	const searchTimer = useRef<ReturnType<typeof setTimeout>>();
+	useEffect(() => { setSearchText(searchFilter.search.text ?? ''); return () => { if (searchTimer.current) clearTimeout(searchTimer.current); }; }, [searchFilter.search.text]);
+	const changeSearch = (text: string) => {
+		setSearchText(text);
+		if (searchTimer.current) clearTimeout(searchTimer.current);
+		searchTimer.current = setTimeout(() => setSearchFilter(previous => ({ ...previous, page: 1, search: { ...previous.search, text: text.slice(0, 100) } })), 400);
+	};
 
 	/** APOLLO REQUESTS **/
 	const [likeTargetProduct] = useMutation(LIKE_TARGET_PRODUCT);
-	const [createNotification] = useMutation(CREATE_NOTIFICATION);
 
 	const {
 		loading: getProductsLoading,
@@ -68,18 +78,14 @@ const ProductList: NextPage = ({ initialInput, ...props }: any) => {
 	} = useQuery(GET_PRODUCTS, {
 		fetchPolicy: 'cache-and-network',
 		variables: { input: searchFilter },
+		skip: !router.isReady,
+		context: { silentErrors: true },
 		notifyOnNetworkStatusChange: true,
-		onCompleted: (data) => {
-			setProducts(data?.getProducts?.list || []);
-			setTotal(data?.getProducts?.metaCounter?.[0]?.total || 0);
-		},
 	});
-
-	const notifyMember = async (input: CreateNotificationInput) => {
-		try {
-			await createNotification({ variables: { input } });
-		} catch (_e) {}
-	};
+	const products: Product[] = getProductsData?.getProducts?.list ?? [];
+	const total = getProductsData?.getProducts?.metaCounter?.[0]?.total ?? 0;
+	const currentPage = searchFilter.page;
+	const retry = () => { void getProductsRefetch().catch(() => undefined); };
 
 	const likeProductHandler = async (user: T, id: string) => {
 		try {
@@ -105,55 +111,18 @@ const ProductList: NextPage = ({ initialInput, ...props }: any) => {
 			const product = products?.find((p: Product) => p._id === id);
 			await likeTargetProduct({ variables: { input: id } });
 			await getProductsRefetch({ input: searchFilter });
-			if (product?.memberData?._id && product.memberData._id !== user._id) {
-				void notifyMember({
-					notificationType: NotificationType.LIKE,
-					notificationGroup: NotificationGroup.PRODUCT,
-					notificationTitle: 'New like',
-					notificationDesc: `${user.memberNick ?? 'Someone'} liked your product.`,
-					authorId: user._id,
-					receiverId: product.memberData._id,
-				});
-			}
 		} catch (_err: any) {}
 	};
 
-	/** Sync router + refetch products when searchFilter changes **/
-
-	useEffect(() => {
-		router.push(`/product?input=${encodeURIComponent(JSON.stringify(searchFilter))}`, undefined, { scroll: false });
-		getProductsRefetch({ input: searchFilter });
-	}, [searchFilter]);
-
-	/** Debounce auto search for searchText **/
-	useEffect(() => {
-		const handler = setTimeout(() => {
-			setSearchFilter((prev) => ({
-				...prev,
-				search: { ...prev.search, text: searchText },
-			}));
-		}, 400);
-		return () => clearTimeout(handler);
-	}, [searchText]);
-
-	const refreshHandler = async () => {
-		try {
-			setSearchText('');
-			setSearchFilter(initialInput);
-			await router.push(
-				`/product?input=${JSON.stringify(initialInput)}`,
-				`/product?input=${JSON.stringify(initialInput)}`,
-				{ scroll: false },
-			);
-		} catch (err: any) {
-			console.log('ERROR, refreshHandler:', err);
-		}
+	const refreshHandler = () => {
+		if (searchTimer.current) clearTimeout(searchTimer.current);
+		setSearchText('');
+		setSearchFilter(initialInput);
 	};
 
 	const handlePaginationChange = async (event: ChangeEvent<unknown>, value: number) => {
 		const updatedFilter = { ...searchFilter, page: value };
 		setSearchFilter(updatedFilter);
-		setCurrentPage(value);
 	};
 
 	const sortingClickHandler = (e: MouseEvent<HTMLElement>) => {
@@ -190,7 +159,22 @@ const ProductList: NextPage = ({ initialInput, ...props }: any) => {
 		setAnchorEl(null);
 	};
 
-	if (device === 'mobile') return <h1>PRODUCTS MOBILE</h1>;
+	if (device === 'mobile') return (
+		<Stack spacing={2} sx={{ p: 2 }}>
+			<Typography variant="h5">Products</Typography>
+			<OutlinedInput value={searchText} inputProps={{ maxLength: 100, 'aria-label': 'Search products' }} onChange={e => changeSearch(e.target.value)} placeholder="Search products" />
+			<Button onClick={refreshHandler}>Clear filters</Button>
+			<CatalogStatus loading={getProductsLoading || !router.isReady} failed={!!getProductsError} count={products.length} retry={retry} />
+			{!getProductsError && products.map(product => (
+				<Stack key={product._id} direction="row" alignItems="center" spacing={2} sx={{ borderBottom: '1px solid #ddd', pb: 2 }}>
+					<Box component="img" src={resolveImageUrl(product.productImages?.[0], '/img/banner/header1.svg')} alt={product.productTitle} sx={{ width: 100, height: 100, objectFit: 'cover' }} />
+					<Box flex={1}><Typography>{product.productTitle}</Typography><Typography>₩{product.productPrice.toLocaleString()}</Typography>
+					<Button onClick={() => router.push({ pathname: '/product/detail', query: { id: product._id } })}>View details</Button></Box>
+				</Stack>
+			))}
+			{!getProductsError && products.length > 0 && <Pagination page={currentPage} count={Math.max(1, Math.ceil(total / searchFilter.limit))} onChange={handlePaginationChange} />}
+		</Stack>
+	);
 
 	return (
 		<div id="product-list-page">
@@ -203,11 +187,12 @@ const ProductList: NextPage = ({ initialInput, ...props }: any) => {
 							type={'text'}
 							className={'search-input'}
 							placeholder={'What product are you looking for?'}
-							onChange={(e: any) => setSearchText(e.target.value)}
+							inputProps={{ maxLength: 100, 'aria-label': 'Search products' }}
+							onChange={(e: any) => changeSearch(e.target.value)}
 							endAdornment={
 								<>
 									<img src={'/img/icons/search_icon.png'} alt={''} />
-									<CancelRoundedIcon onClick={() => setSearchText('')} style={{ cursor: 'pointer' }} />
+									<CancelRoundedIcon onClick={() => changeSearch('')} style={{ cursor: 'pointer' }} />
 								</>
 							}
 						/>
@@ -250,30 +235,15 @@ const ProductList: NextPage = ({ initialInput, ...props }: any) => {
 				<Stack className="product-page">
 					<Stack className="main-config">
 						<Stack className="list-config">
-							{getProductsLoading && products.length === 0 ? (
-								Array.from({ length: 9 }).map((_, i) => (
-									<Box key={i} className="product-skeleton">
-										<Skeleton variant="rectangular" width="100%" height={260} sx={{ borderRadius: '12px' }} />
-										<Skeleton width="70%" height={28} sx={{ mt: 1 }} />
-										<Skeleton width="40%" height={22} />
-									</Box>
-								))
-							) : products.length === 0 ? (
-								<div className="no-data">No Products Found! ✨</div>
-							) : (
-								products.map((product: Product) => (
-									<ProductCard
-										key={product._id}
-										product={product}
-										user={userVar()}
-										likeProductHandler={likeProductHandler}
-									/>
-								))
-							)}
+							<CatalogStatus loading={getProductsLoading || !router.isReady} failed={!!getProductsError} count={products.length} retry={retry} />
+							{!getProductsError && products.map((product: Product) => (
+								<ProductCard key={product._id} product={product} user={userVar()} likeProductHandler={likeProductHandler} />
+							))}
+
 						</Stack>
 
 						{/* Pagination */}
-						{products.length > 0 && (
+						{!getProductsError && products.length > 0 && (
 							<Stack className="pagination-config">
 								<Pagination
 									page={currentPage}

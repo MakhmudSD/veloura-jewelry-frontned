@@ -24,7 +24,6 @@ import { BoardArticle } from '../../libs/types/board-article/board-article';
 import { GET_BOARD_ARTICLE, GET_COMMENTS } from '../../apollo/user/query';
 import {
 	CREATE_COMMENT,
-	CREATE_NOTIFICATION,
 	LIKE_TARGET_BOARD_ARTICLE,
 	UPDATE_COMMENT,
 } from '../../apollo/user/mutation';
@@ -36,8 +35,6 @@ import {
 	sweetTopSmallSuccessAlert,
 } from '../../libs/sweetAlert';
 import { Messages, resolveImageUrl } from '../../libs/config';
-import { CreateNotificationInput } from '../../libs/types/notification/notification';
-import { NotificationGroup, NotificationType } from '../../libs/enums/notification.enum';
 
 const ToastViewerComponent = dynamic(() => import('../../libs/components/community/TViewer'), { ssr: false });
 
@@ -78,7 +75,6 @@ const CommunityDetail: NextPage = ({ initialInput, ...props }: T) => {
 	const [likeTargetArticle] = useMutation(LIKE_TARGET_BOARD_ARTICLE);
 	const [createComment] = useMutation(CREATE_COMMENT);
 	const [updateComment] = useMutation(UPDATE_COMMENT);
-	const [createNotification] = useMutation(CREATE_NOTIFICATION);
 
 	const {
 		loading: getArticleLoading,
@@ -135,12 +131,6 @@ const CommunityDetail: NextPage = ({ initialInput, ...props }: T) => {
 		);
 	};
 
-	const notifyMember = async (input: CreateNotificationInput) => {
-		try {
-			await createNotification({ variables: { input } });
-		} catch (_e) {}
-	};
-
 	const createCommentHandler = async () => {
 		try {
 			if (!user?._id) throw new Error(Messages.error2);
@@ -160,16 +150,6 @@ const CommunityDetail: NextPage = ({ initialInput, ...props }: T) => {
 			await getCommentsRefetch({ input: searchFilter });
 			await getArticleRefetch({ input: articleId });
 			setComment('');
-			if (boardArticle?.memberId && boardArticle.memberId !== user._id) {
-				void notifyMember({
-					notificationType: NotificationType.COMMENT,
-					notificationGroup: NotificationGroup.COMMENT,
-					notificationTitle: 'New comment',
-					notificationDesc: `${user.memberNick ?? 'Someone'} commented on your article.`,
-					authorId: user._id,
-					receiverId: boardArticle.memberId,
-				});
-			}
 		} catch (error: any) {
 			await sweetMixinErrorAlert(error.message);
 		}
@@ -253,16 +233,6 @@ const CommunityDetail: NextPage = ({ initialInput, ...props }: T) => {
 			await likeTargetArticle({ variables: { input: id } });
 			await getArticleRefetch({ input: articleId });
 			await sweetTopSmallSuccessAlert('Success', 700);
-			if (boardArticle?.memberId && boardArticle.memberId !== user._id) {
-				void notifyMember({
-					notificationType: NotificationType.LIKE,
-					notificationGroup: NotificationGroup.ARTICLE,
-					notificationTitle: 'New like',
-					notificationDesc: `${user.memberNick ?? 'Someone'} liked your article.`,
-					authorId: user._id,
-					receiverId: boardArticle.memberId,
-				});
-			}
 		} catch (err: any) {
 			await sweetMixinErrorAlert(err.message).then();
 		} finally {

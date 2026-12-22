@@ -114,7 +114,6 @@ export const LIKE_TARGET_MEMBER = gql`
 			deletedAt
 			createdAt
 			updatedAt
-			accessToken
 		}
 	}
 `;
