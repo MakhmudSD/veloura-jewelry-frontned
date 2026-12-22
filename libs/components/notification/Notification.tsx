@@ -22,10 +22,11 @@ import DeleteOutlineRoundedIcon from '@mui/icons-material/DeleteOutlineRounded';
 import CheckCircleOutlineRoundedIcon from '@mui/icons-material/CheckCircleOutlineRounded';
 import FiberManualRecordRoundedIcon from '@mui/icons-material/FiberManualRecordRounded';
 import moment from 'moment';
-import { useApolloClient, useMutation, useQuery, useReactiveVar } from '@apollo/client';
+import { useMutation, useQuery, useReactiveVar } from '@apollo/client';
 
 import { useNotificationWS } from '../../hooks/useNotificationWS';
 import { REACT_APP_API_URL } from '../../config';
+import { getJwtToken } from "../../auth";
 import { userVar } from '../../../apollo/store';
 
 import {
@@ -95,7 +96,6 @@ const mergeUniqueSorted = (prevList: any[], nextList: any[]) => {
 
 const NotificationBell: React.FC = () => {
 	const user = useReactiveVar(userVar);
-	const client = useApolloClient();
 	const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
 	const open = Boolean(anchorEl);
 	const [page, setPage] = useState(1);
@@ -106,18 +106,20 @@ const NotificationBell: React.FC = () => {
 	const listBoxRef = useRef<HTMLDivElement | null>(null);
 
 	/** APOLLO REQUESTS **/
-	const { loading, fetchMore, refetch } = useQuery<GetNotificationsData, GetNotificationsVars>(GET_NOTIFICATIONS, {
+	const { loading, error, data: getNotificationsData, fetchMore, refetch } = useQuery<GetNotificationsData, GetNotificationsVars>(GET_NOTIFICATIONS, {
 		variables: { input: { page: 1, limit: PAGE_LIMIT } },
 		skip: !user?._id,
-		fetchPolicy: 'cache-and-network',
+		fetchPolicy: 'no-cache',
+		context: { silentErrors: true },
 		notifyOnNetworkStatusChange: true,
-		onCompleted: (d) => {
-			if (!d?.getNotifications) return;
-			setPage(1);
-			setItems(d.getNotifications.list);
-			setTotal(d.getNotifications.total ?? 0);
-		},
 	});
+
+	useEffect(() => {
+		if (!getNotificationsData?.getNotifications) return;
+		setPage(1);
+		setItems(getNotificationsData.getNotifications.list);
+		setTotal(getNotificationsData.getNotifications.total ?? 0);
+	}, [getNotificationsData]);
 
 	const [markOne, { loading: markingOne }] = useMutation<MarkNotificationReadData, MarkNotificationReadVars>(
 		MARK_NOTIFICATION_READ,
@@ -158,17 +160,30 @@ const NotificationBell: React.FC = () => {
 		});
 	};
 
-	// WebSocket connection for real-time updates
-	useNotificationWS({
-		userId: user?._id,
-		client,
-		onPing: async () => {
+	// Reconcile once per burst. No duplicate Apollo refetch, no background polling
+	// while hidden or while the menu is closed; authorization failure is terminal.
+	const refreshing = useRef(false);
+	const refresh = async () => {
+		if (refreshing.current || !user?._id) return;
+		refreshing.current = true;
+		try {
 			const res = await refetch({ input: { page: 1, limit: PAGE_LIMIT } });
 			setPage(1);
 			setItems(res.data?.getNotifications?.list ?? []);
 			setTotal(res.data?.getNotifications?.total ?? 0);
-		},
-	});
+		} catch { /* query error is rendered in the menu */ }
+		finally { refreshing.current = false; }
+	};
+	const socketStatus = useNotificationWS({ userId: user?._id, token: getJwtToken(), onPing: refresh });
+	useEffect(() => {
+		if (!open || socketStatus === 'live' || socketStatus === 'unauthorized') return;
+		let remaining = 3;
+		const timer = window.setInterval(() => {
+			if (!document.hidden && remaining > 0) { remaining--; void refresh(); }
+			if (!remaining) window.clearInterval(timer);
+		}, 60000);
+		return () => window.clearInterval(timer);
+	}, [open, socketStatus]);
 
 	const visibleItems = useMemo(() => items.filter((n) => !hiddenIds.has(n._id)), [items, hiddenIds]);
 	const unreadCount = useMemo(
@@ -185,7 +200,7 @@ const NotificationBell: React.FC = () => {
 		try {
 			const res = await fetchMore({
 				variables: { input: { page: nextPage, limit: PAGE_LIMIT } },
-				updateQuery: (prev, { fetchMoreResult }) => fetchMoreResult ?? prev,
+				updateQuery: (prev) => prev,
 			});
 			const nextList = res.data?.getNotifications?.list ?? [];
 			const nextTotal = res.data?.getNotifications?.total ?? total;
@@ -235,7 +250,8 @@ const NotificationBell: React.FC = () => {
 		<>
 			<Badge color="error" badgeContent={unreadCount} max={9} overlap="circular">
 				<IconButton
-					onClick={(e: any) => setAnchorEl(e.currentTarget)}
+					aria-label="Notifications"
+					onClick={(e: any) => { setAnchorEl(e.currentTarget); if (socketStatus !== 'unauthorized') void refresh(); }}
 					sx={{ borderRadius: '14px', bgcolor: 'transparent', '&:hover': { bgcolor: 'rgba(212,180,131,.12)' } }}
 				>
 					<NotificationsOutlinedIcon className="notification-icon" />
@@ -285,7 +301,12 @@ const NotificationBell: React.FC = () => {
 
 				<Divider sx={{ borderColor: 'rgba(212,180,131,0.35)' }} />
 
-				{/* Scroll container */}
+				{socketStatus !== 'live' && <Box role="status" sx={{ px: 2, py: 1, fontSize: 12 }}>
+				{socketStatus === 'unauthorized' ? 'Live updates not authorized. Sign in again.' : 'Live updates unavailable. Refresh to check for new notifications.'}
+				{socketStatus !== 'unauthorized' && <Button size="small" disabled={loading} onClick={() => void refresh()}>Refresh</Button>}
+			</Box>}
+			{error && <Box role="alert" sx={{ px: 2, py: 1 }}>Notifications could not be loaded. Try again.</Box>}
+			{/* Scroll container */}
 				<Box ref={listBoxRef} onScroll={onScroll} sx={{ overflowY: 'auto', maxHeight: 420, py: 0.5 }}>
 					{loading && items.length === 0 ? (
 						<Stack alignItems="center" py={3}>

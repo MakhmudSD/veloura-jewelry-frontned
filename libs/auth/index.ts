@@ -2,121 +2,65 @@ import decodeJWT from 'jwt-decode';
 import { initializeApollo } from '../../apollo/client';
 import { userVar } from '../../apollo/store';
 import { CustomJwtPayload } from '../types/customJwtPayload';
-import { sweetMixinErrorAlert } from '../sweetAlert';
 import { LOGIN, SIGN_UP } from '../../apollo/user/mutation';
 
-export function getJwtToken(): any {
-	if (typeof window !== 'undefined') {
-		return localStorage.getItem('accessToken') ?? '';
-	}
+// Client-side expiry/shape validation is only a UX guard. The server authenticates
+// every privileged operation and validates the JWT signature.
+function decodeActiveClaims(token: string): CustomJwtPayload | null {
+  try {
+    const claims = decodeJWT<CustomJwtPayload & { exp?: number }>(token);
+    return typeof claims._id === 'string' && !!claims._id &&
+      typeof claims.exp === 'number' && claims.exp * 1000 > Date.now() ? claims : null;
+  } catch { return null; }
+}
+
+export function getJwtToken(): string {
+  if (typeof window === 'undefined') return '';
+  try {
+    const token = localStorage.getItem('accessToken') ?? '';
+    return decodeActiveClaims(token) ? token : '';
+  } catch { return ''; }
 }
 
 export function setJwtToken(token: string) {
-	localStorage.setItem('accessToken', token);
+  localStorage.setItem('accessToken', token);
+}
+
+async function saveSession(token: unknown) {
+  if (typeof token !== 'string' || !decodeActiveClaims(token)) throw new Error('Authentication could not be confirmed. Please try again.');
+  // Prevent a previous user's cached private results from carrying into a new session.
+  await initializeApollo().clearStore();
+  updateStorage({ jwtToken: token });
+  updateUserInfo(token);
 }
 
 export const logIn = async (nick: string, password: string): Promise<void> => {
-	try {
-		const { jwtToken } = await requestJwtToken({ nick, password });
-
-		if (jwtToken) {
-			updateStorage({ jwtToken });
-			updateUserInfo(jwtToken);
-		}
-	} catch (err) {
-		console.warn('login err', err);
-		logOut();
-		// throw new Error('Login Err');
-	}
-};
-
-const requestJwtToken = async ({
-	nick,
-	password,
-}: {
-	nick: string;
-	password: string;
-}): Promise<{ jwtToken: string }> => {
-	const apolloClient = await initializeApollo();
-
-	try {
-		const result = await apolloClient.mutate({
-			mutation: LOGIN,
-			variables: { input: { memberNick: nick, memberPassword: password } },
-			fetchPolicy: 'network-only',
-		});
-
-		console.log('---------- login ----------');
-		const { accessToken } = result?.data?.login;
-
-		return { jwtToken: accessToken };
-	} catch (err: any) {
-		console.log('request token err', err.graphQLErrors);
-		switch (err.graphQLErrors[0].message) {
-			case 'Definer: login and password do not match':
-				await sweetMixinErrorAlert('Please check your password again');
-				break;
-			case 'Definer: user has been blocked!':
-				await sweetMixinErrorAlert('User has been blocked!');
-				break;
-		}
-		throw new Error('token error');
-	}
+  try {
+    const { data } = await initializeApollo().mutate({
+      mutation: LOGIN,
+      variables: { input: { memberNick: nick, memberPassword: password } },
+      fetchPolicy: 'no-cache',
+      context: { silentErrors: true },
+    });
+    await saveSession(data?.login?.accessToken);
+  } catch {
+    throw new Error('Sign-in failed. Check your details and try again.');
+  }
 };
 
 export const signUp = async (nick: string, password: string, phone: string, type: string): Promise<void> => {
-	try {
-		const { jwtToken } = await requestSignUpJwtToken({ nick, password, phone, type });
-
-		if (jwtToken) {
-			updateStorage({ jwtToken });
-			updateUserInfo(jwtToken);
-		}
-	} catch (err) {
-		console.warn('login err', err);
-		logOut();
-		throw new Error('Login Err');
-	}
-};
-
-const requestSignUpJwtToken = async ({
-	nick,
-	password,
-	phone,
-	type,
-}: {
-	nick: string;
-	password: string;
-	phone: string;
-	type: string;
-}): Promise<{ jwtToken: string }> => {
-	const apolloClient = await initializeApollo();
-
-	try {
-		const result = await apolloClient.mutate({
-			mutation: SIGN_UP,
-			variables: {
-				input: { memberNick: nick, memberPassword: password, memberPhone: phone, memberType: type },
-			},
-			fetchPolicy: 'network-only',
-		});
-
-		console.log('---------- login ----------');
-		const { accessToken } = result?.data?.signup;
-
-		return { jwtToken: accessToken };
-	} catch (err: any) {
-		console.log('request token err', err.graphQLErrors);
-		switch (err.graphQLErrors[0].message) {
-			case 'Definer: login and password do not match':
-				await sweetMixinErrorAlert('Please check your password again');
-				break;
-			case 'Definer: user has been blocked!':
-				await sweetMixinErrorAlert('User has been blocked!');
-				break;
-		}
-		throw new Error('token error');
-	}
+  if (type !== 'USER' && type !== 'STORE') throw new Error('Invalid account type.');
+  try {
+    const { data } = await initializeApollo().mutate({
+      mutation: SIGN_UP,
+      variables: { input: { memberNick: nick, memberPassword: password, memberPhone: phone, memberType: type } },
+      fetchPolicy: 'no-cache',
+      context: { silentErrors: true },
+    });
+    await saveSession(data?.signup?.accessToken);
+  } catch {
+    throw new Error('Sign-up could not be confirmed. Try signing in before repeating sign-up.');
+  }
 };
 
 export const updateStorage = ({ jwtToken }: { jwtToken: any }) => {
@@ -127,7 +71,8 @@ export const updateStorage = ({ jwtToken }: { jwtToken: any }) => {
 export const updateUserInfo = (jwtToken: any) => {
 	if (!jwtToken) return false;
 
-	const claims = decodeJWT<CustomJwtPayload>(jwtToken);
+	const claims = typeof jwtToken === 'string' ? decodeActiveClaims(jwtToken) : null;
+	if (!claims) { deleteStorage(); deleteUserInfo(); return false; }
 	userVar({
 		_id: claims._id ?? '',
 		memberType: claims.memberType ?? '',
@@ -161,6 +106,7 @@ export const logOut = () => {
 
 const deleteStorage = () => {
 	localStorage.removeItem('accessToken');
+	sessionStorage.removeItem('veloura:lastDemoOrder');
 	window.localStorage.setItem('logout', Date.now().toString());
 };
 

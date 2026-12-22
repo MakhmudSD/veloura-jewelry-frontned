@@ -11,6 +11,7 @@ import { useMutation, useQuery } from '@apollo/client';
 import { T } from '../../types/common';
 import { LIKE_TARGET_PRODUCT } from '../../../apollo/user/mutation';
 import CategoryProductCard from './CategoryProductCard';
+import CatalogStatus from '../common/CatalogStatus';
 import { useTranslation } from 'next-i18next';
 
 interface CategoryProductsProps {
@@ -45,6 +46,7 @@ const CategoryProducts = (props: CategoryProductsProps) => {
     refetch: getProductsRefetch,
   } = useQuery(GET_PRODUCTS, {
     fetchPolicy: 'cache-and-network',
+    context: { silentErrors: true },
     variables: { input: initialInput },
     notifyOnNetworkStatusChange: true,
     onCompleted: (data: T) => {
@@ -87,16 +89,16 @@ const CategoryProducts = (props: CategoryProductsProps) => {
 
           <Stack className={'info-box'}>
             <span>{t('Shop by Category')}</span>
-            <h1>{t('Fresh Styles, Limitless Performance')}</h1>
+            <h1>{t('Find your next piece')}</h1>
             <p>
               {t(
-                'Explore our latest collections, crafted with innovation and style, to elevate your workout game to new heights.'
+                'Explore jewelry by category and find pieces that suit your style.'
               )}
             </p>
           </Stack>
 
           <Stack className={'card-box'}>
-            <Swiper
+            {getProductsError || !filteredProducts.length ? <CatalogStatus loading={getProductsLoading} failed={!!getProductsError} count={filteredProducts.length} retry={() => { void getProductsRefetch().catch(() => undefined); }} /> : <Swiper
               className={'category-product-swiper'}
               slidesPerView={1}
               centeredSlides={true}
@@ -108,7 +110,7 @@ const CategoryProducts = (props: CategoryProductsProps) => {
                   <TopProductCard product={product} />
                 </SwiperSlide>
               ))}
-            </Swiper>
+            </Swiper>}
           </Stack>
         </Stack>
       </Stack>
@@ -119,10 +121,10 @@ const CategoryProducts = (props: CategoryProductsProps) => {
         <Stack className={'container'}>
           <Stack className={'info-box'}>
             <h3>{t('Shop by Category')}</h3>
-            <h1>{t('Fresh Styles, Limitless Performance')}</h1>
+            <h1>{t('Find your next piece')}</h1>
             <p>
               {t(
-                'Explore our latest collections, crafted with innovation and style, to elevate your workout game to new heights.'
+                'Explore jewelry by category and find pieces that suit your style.'
               )}
             </p>
             <div className="heading-underline" />
@@ -141,10 +143,8 @@ const CategoryProducts = (props: CategoryProductsProps) => {
             </Stack>
           </Stack>
           <Stack className={'card-box'}>
-            {filteredProducts.length === 0 ? (
-              <Box className="no-products-message">
-                <img src="/img/icons/no-jewelry2.png" alt="" />
-              </Box>
+            {getProductsError || filteredProducts.length === 0 ? (
+              <CatalogStatus loading={getProductsLoading} failed={!!getProductsError} count={filteredProducts.length} retry={() => { void getProductsRefetch().catch(() => undefined); }} />
             ) : (
               <Swiper
                 className={'top-product-swiper'}

@@ -13,7 +13,7 @@ import { useRouter } from 'next/router';
 import { Product } from '../../libs/types/product/product';
 import moment from 'moment';
 import { formatterStr, likeTargetProductHandler } from '../../libs/utils';
-import { productWeight, REACT_APP_API_URL, ringSize } from '../../libs/config';
+import { productWeight, REACT_APP_API_URL, resolveImageUrl, ringSize } from '../../libs/config';
 import { basketItemsVar, userVar } from '../../apollo/store';
 import { CommentInput, CommentsInquiry } from '../../libs/types/comment/comment.input';
 import { Comment } from '../../libs/types/comment/comment';
@@ -29,7 +29,6 @@ import { Direction, Message } from '../../libs/enums/common.enum';
 import { T } from '../../libs/types/common';
 import {
 	CREATE_COMMENT,
-	CREATE_NOTIFICATION,
 	LIKE_TARGET_PRODUCT,
 	REMOVE_COMMENT,
 	UPDATE_COMMENT,
@@ -37,8 +36,6 @@ import {
 import { sweetErrorHandling, sweetMixinErrorAlert } from '../../libs/sweetAlert';
 import { ProductsInquiry } from '../../libs/types/product/product.input';
 import { ProductCategory } from '../../libs/enums/product.enum';
-import { NotificationGroup, NotificationType } from '../../libs/enums/notification.enum';
-import { CreateNotificationInput } from '../../libs/types/notification/notification';
 import { i18n, useTranslation } from 'next-i18next';
 SwiperCore.use([Autoplay, Navigation, Pagination]);
 
@@ -77,10 +74,9 @@ const ProductDetail: NextPage = ({ initialComment, initialInput, ...props }: any
 	const [createComment] = useMutation(CREATE_COMMENT);
 	const [updateComment] = useMutation(UPDATE_COMMENT);
 	const [removeComment] = useMutation(REMOVE_COMMENT);
-	const [createNotification] = useMutation(CREATE_NOTIFICATION);
 
 	const [searchFilter, setSearchFilter] = useState<ProductsInquiry>(
-		router?.query?.input ? JSON.parse(router?.query?.input as string) : initialInput,
+		initialInput,
 	);
 
 	const {
@@ -93,11 +89,14 @@ const ProductDetail: NextPage = ({ initialComment, initialInput, ...props }: any
 		variables: { input: productId },
 		skip: !productId,
 		notifyOnNetworkStatusChange: true,
-		onCompleted: (data: T) => {
-			if (data?.getProduct) setProduct(data?.getProduct);
-			if (data?.getProduct) setSlideImage(data?.getProduct?.propertyImages[0]);
-		},
+		context: { silentErrors: true },
 	});
+
+	useEffect(() => {
+		if (!getProductData?.getProduct) return;
+		setProduct(getProductData.getProduct);
+		setSlideImage(getProductData.getProduct.productImages?.[0] ?? '');
+	}, [getProductData]);
 
 	const {
 		loading: getProductsLoading,
@@ -207,14 +206,6 @@ const ProductDetail: NextPage = ({ initialComment, initialInput, ...props }: any
 		setTimeout(() => setGlow(false), 600);
 	};
 
-	const notifyMember = async (input: CreateNotificationInput) => {
-		try {
-			await createNotification({ variables: { input } });
-		} catch (e) {
-			console.warn('notifyMember failed', e);
-		}
-	};
-
 	const likeProductHandler = async (user: T, id: string) => {
 		try {
 			const user = userVar();
@@ -238,15 +229,6 @@ const ProductDetail: NextPage = ({ initialComment, initialInput, ...props }: any
 			if (!id) return;
 			await likeTargetProduct({ variables: { input: id } }); // Server update
 			await getProductsRefetch({ input: searchFilter });
-			if (!user._id) {
-				void notifyMember({
-					notificationType: NotificationType.LIKE,
-					notificationGroup: NotificationGroup.PRODUCT,
-					notificationTitle: 'New like',
-					notificationDesc: `${user.memberNick ?? 'Someone'} liked your product.`,
-					authorId: user._id,
-				});
-			}
 		} catch (err: any) {
 			console.error('ERROR on likeProductHandler', err.message);
 		}
@@ -265,13 +247,6 @@ const ProductDetail: NextPage = ({ initialComment, initialInput, ...props }: any
 			await createComment({ variables: { input: insertCommentData } });
 			setInsertCommentData({ ...insertCommentData, commentContent: '' });
 			await getCommentsRefetch({ input: commentInquiry });
-			void notifyMember({
-				notificationType: NotificationType.COMMENT,
-				notificationGroup: NotificationGroup.COMMENT,
-				notificationTitle: 'New comment',
-				notificationDesc: `${user.memberNick ?? 'Someone'} commented on your product.`,
-				authorId: user._id,
-			});
 		} catch (err: any) {
 			await sweetErrorHandling(err);
 		}
@@ -329,10 +304,7 @@ const ProductDetail: NextPage = ({ initialComment, initialInput, ...props }: any
 
 	const handleAddClick = (e: React.MouseEvent) => {
 		e.stopPropagation();
-		likeProductHandler(user, productId || '');
-		setLiked((prev) => !prev);
-		setGlow(true);
-		setTimeout(() => setGlow(false), 600);
+		if (!user?._id) { void router.push('/account/join?referrer=' + encodeURIComponent(router.asPath)); return; }
 
 		if (product) {
 			handleAdd(
@@ -355,8 +327,24 @@ const ProductDetail: NextPage = ({ initialComment, initialInput, ...props }: any
 		);
 	}
 
+	if (getProductError || !product) {
+		return <Stack role="status" spacing={2} sx={{ p: 4, textAlign: 'center' }}>
+			<Typography>{getProductError ? 'Product details could not be loaded.' : 'Product unavailable.'}</Typography>
+			{getProductError && <Button onClick={() => void getProductRefetch().catch(() => undefined)}>Try again</Button>}
+			<Button onClick={() => router.push('/product')}>Back to products</Button>
+		</Stack>;
+	}
 	if (device === 'mobile') {
-		return <div>PRODUCT DETAIL PAGE</div>;
+		return <Stack spacing={2} sx={{ p: 2 }}>
+			<Box component="img" src={resolveImageUrl(slideImage || product.productImages?.[0], '/img/product/bigImage.png')} alt={product.productTitle} sx={{ width: '100%', maxHeight: 400, objectFit: 'contain' }}/>
+			<Typography variant="h5">{product.productTitle}</Typography>
+			<Typography>₩{product.productPrice.toLocaleString()}</Typography>
+			<Typography>{product.productDesc || 'See product details and contact the store for more information.'}</Typography>
+			<Button variant="contained" disabled={!product.productStock} onClick={handleAddClick}>Add to cart</Button>
+			<Button onClick={() => router.push('/checkout')}>View demo checkout</Button>
+			<Button onClick={() => router.push('/product')}>Back to products</Button>
+		</Stack>;
+
 	} else {
 		return (
 			<div id={'product-detail-page'}>
@@ -491,11 +479,11 @@ const ProductDetail: NextPage = ({ initialComment, initialInput, ...props }: any
 							<Box className="detail-shipping-info">
 								<Box className="detail-delivery-info">
 									<img src="/img//icons/delivery.png" alt="" />
-									<span>Estimate delivery times: 12-26 days (International)</span>
+									<span>Ask the store about delivery options and times.</span>
 								</Box>
 								<Box className="detail-return-info">
 									<img src="/img/icons/return.svg" alt="" />
-									<span>Free return within 30 days of purchase.</span>
+									<span>Check return terms with the store before ordering.</span>
 								</Box>
 							</Box>
 							<Box className="detail-meta-info">

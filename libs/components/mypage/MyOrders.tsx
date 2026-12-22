@@ -1,3 +1,4 @@
+import moment from 'moment';
 import React, { useState } from 'react';
 import { NextPage } from 'next';
 import { Pagination, Stack, Typography, Button, LinearProgress, Box } from '@mui/material';
@@ -12,8 +13,8 @@ import { sweetConfirmAlert, sweetErrorHandling, sweetTopSmallSuccessAlert } from
 import { OrderInquiry } from '../../types/order/order.input';
 import { Order } from '../../types/order/order';
 import { OrderStatus } from '../../enums/order.enum';
-import moment from 'moment';
-import { REACT_APP_API_URL } from '../../config';
+
+import { resolveImageUrl } from '../../config';
 import {useEffect} from 'react';
 
 const money = (n?: number, currency?: string) =>
@@ -32,12 +33,14 @@ const titleFromOrder = (order: any) => {
   return extra > 0 ? `${firstName} +${extra}` : firstName;
 };
 
-const deriveDisplayStatus = (createdAt?: string | Date) => {
-  if (!createdAt) return { label: 'Preparing', effective: OrderStatus.PAUSE, progress: 25 };
-  const days = Math.max(0, moment().diff(moment(createdAt).startOf('day'), 'days'));
-  if (days === 0) return { label: 'Preparing', effective: OrderStatus.PAUSE, progress: 30 };
-  if (days === 1) return { label: 'On the way', effective: OrderStatus.PROCESS, progress: 70 };
-  return { label: 'Arrived', effective: OrderStatus.FINISH, progress: 100 };
+const deriveDisplayStatus = (status?: OrderStatus) => {
+  switch (status) {
+    case OrderStatus.PAUSE: return { label: 'Pending', effective: status, progress: 25 };
+    case OrderStatus.PROCESS: return { label: 'Processing', effective: status, progress: 50 };
+    case OrderStatus.FINISH: return { label: 'Completed', effective: status, progress: 100 };
+    case OrderStatus.CANCEL: return { label: 'Cancelled', effective: status, progress: 0 };
+    default: return { label: 'Status unavailable', effective: status, progress: 0 };
+  }
 };
 
 const MyOrders: NextPage = ({ initialInput }: any) => {
@@ -47,10 +50,7 @@ const MyOrders: NextPage = ({ initialInput }: any) => {
   const user = useReactiveVar(userVar);
   const router = useRouter();
 
-  if (!user?._id || user?.memberType !== 'USER') {
-    if (typeof window !== 'undefined') router.replace('/');
-    return null;
-  }
+  const allowed = !!user?._id && user?.memberType === 'USER';
 
   /** APOLLO REQUESTS **/
   const [updateOrder] = useMutation(UPDATE_ORDER);
@@ -62,12 +62,18 @@ const MyOrders: NextPage = ({ initialInput }: any) => {
     refetch: getOrdersRefetch,
   } = useQuery(GET_MY_ORDERS, {
     fetchPolicy: 'network-only',
+    skip: !allowed,
     variables: { input: searchFilter },
     notifyOnNetworkStatusChange: true,
-    onCompleted: (data: T) => {
-      setOrders(data?.getMyOrders ?? []);
-    },
   });
+
+  useEffect(() => {
+    if (getOrdersData?.getMyOrders) {
+      setOrders(getOrdersData.getMyOrders);
+    }
+  }, [getOrdersData]);
+
+  if (!allowed) return <Typography>Sign in with a customer account to view your orders.</Typography>;
 
   /** HANDLERS **/
   const paginationHandler = (e: T, value: number) => {
@@ -121,7 +127,7 @@ const MyOrders: NextPage = ({ initialInput }: any) => {
   };
 
 
-  const EXCLUDED = new Set([OrderStatus.CANCEL, OrderStatus.DELETE]);
+  const EXCLUDED = new Set([OrderStatus.DELETE]);
 
   const matchesActiveTab = (o: any) => {
     if (!o) return false;
@@ -130,7 +136,7 @@ const MyOrders: NextPage = ({ initialInput }: any) => {
     const tab = searchFilter?.orderStatus;
     if (!tab) return true;
 
-    const eff = deriveDisplayStatus(o?.createdAt).effective;
+    const eff = deriveDisplayStatus(o?.orderStatus).effective;
 
     if (tab === OrderStatus.PROCESS) {
       return (
@@ -141,7 +147,7 @@ const MyOrders: NextPage = ({ initialInput }: any) => {
       );
     }
     if (tab === OrderStatus.FINISH) {
-      return o?.orderStatus === OrderStatus.FINISH || eff === OrderStatus.FINISH;
+      return [OrderStatus.FINISH, OrderStatus.CANCEL].includes(o?.orderStatus);
     }
     return o?.orderStatus === tab || eff === tab;
   };
@@ -170,13 +176,13 @@ const MyOrders: NextPage = ({ initialInput }: any) => {
             onClick={() => changeStatusHandler(OrderStatus.PROCESS)}
             className={searchFilter.orderStatus === OrderStatus.PROCESS ? 'active-tab-name' : 'tab-name'}
           >
-            On the way
+            Pending / processing
           </Typography>
           <Typography
             onClick={() => changeStatusHandler(OrderStatus.FINISH)}
             className={searchFilter.orderStatus === OrderStatus.FINISH ? 'active-tab-name' : 'tab-name'}
           >
-            Arrived
+            Completed / cancelled
           </Typography>
         </Stack>
 
@@ -199,7 +205,7 @@ const MyOrders: NextPage = ({ initialInput }: any) => {
             filteredOrders.map((order: any) => {
               const items = getItems(order);
               const executed = order?.createdAt ? moment(order.createdAt).format('YYYY-MM-DD HH:mm') : '—';
-              const { label, effective, progress } = deriveDisplayStatus(order?.createdAt);
+              const { label, effective, progress } = deriveDisplayStatus(order?.orderStatus);
 
               const itemsTotal = items.reduce((sum: number, it: any) => {
                 const price = typeof it?.itemPrice === 'number' ? it.itemPrice : 0;
@@ -220,9 +226,7 @@ const MyOrders: NextPage = ({ initialInput }: any) => {
                     <Stack className="order-items-inline" sx={{ gap: 12, mt: 1 }}>
                       {items.map((it: any, idx: number) => {
                         const thumb = it?.productData?.productImages?.[0] || '/img/product/no-image.png';
-                        const src = thumb?.startsWith('http')
-                          ? thumb
-                          : `${REACT_APP_API_URL}/${thumb}`.replace(/\/+$/, '').replace(/([^:]\/)\/+/g, '$1');
+                        const src = resolveImageUrl(thumb, '/img/product/no-image.png');
                         const title = it?.productData?.productTitle || '—';
                         const qty = it?.itemQuantity ?? 0;
                         const price = it?.itemPrice;
@@ -273,9 +277,9 @@ const MyOrders: NextPage = ({ initialInput }: any) => {
                     )}
 
                       {/* Delete only in FINISH */}
-                      {effective === OrderStatus.FINISH && (
+                      {(effective === OrderStatus.FINISH || effective === OrderStatus.CANCEL) && (
                         <>
-                          <Typography className="arrived-msg">Your order arrived</Typography>
+                          <Typography className="arrived-msg">{effective === OrderStatus.CANCEL ? 'Order cancelled' : 'Order completed'}</Typography>
                           <Button
                             variant="outlined"
                             color="error"

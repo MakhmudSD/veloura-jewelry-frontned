@@ -4,7 +4,7 @@ export const REACT_APP_API_URL =
   (isBrowser ? process.env.NEXT_PUBLIC_API_URL : process.env.REACT_APP_API_URL) ||
   process.env.NEXT_PUBLIC_API_URL ||
   process.env.REACT_APP_API_URL ||
-  'http://localhost:3004';
+  (process.env.NODE_ENV === 'production' ? 'https://veloura-api-rpx7.onrender.com' : 'http://localhost:3004');
 
 export const REACT_APP_API_GRAPHQL_URL =
   (isBrowser ? process.env.NEXT_PUBLIC_API_GRAPHQL_URL : process.env.REACT_APP_API_GRAPHQL_URL) ||
@@ -16,7 +16,7 @@ export const REACT_APP_API_WS =
   (isBrowser ? process.env.NEXT_PUBLIC_API_WS : process.env.REACT_APP_API_WS) ||
   process.env.NEXT_PUBLIC_API_WS ||
   process.env.REACT_APP_API_WS ||
-  `ws://localhost:3004/ws`;
+  REACT_APP_API_GRAPHQL_URL;
 
 // Optionally export site origin too
 export const NEXT_PUBLIC_SITE_ORIGIN =
@@ -65,3 +65,16 @@ export const topProductRank = 2
 
 export const calculateStars = (comments: number, likes: number, views: number) =>
 	Math.min(5, (comments + likes + views) / 3);
+
+/** Resolve an image path from the DB — replaces any localhost origin with the
+ *  production API URL so dev-uploaded images render correctly in production. */
+export const resolveImageUrl = (path: string | undefined | null, fallback = ''): string => {
+  if (!path) return fallback;
+  const base = REACT_APP_API_URL.replace(/\/+$/, '');
+  if (path.startsWith('http')) {
+    // Replace any localhost:<port> origin with the real API origin
+    return path.replace(/https?:\/\/localhost:\d+/, base);
+  }
+  if (path.startsWith('/')) return path;
+  return `${base}/${path}`;
+};

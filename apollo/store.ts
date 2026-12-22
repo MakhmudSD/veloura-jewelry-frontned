@@ -86,6 +86,3 @@ export const cache = new InMemoryCache({
     Notification: { keyFields: ['_id'] },
   },
 });
-
-/* Native WebSocket ref (nullable to avoid TS undefined issues) */
-export const socketVar = makeVar<WebSocket | null>(null);

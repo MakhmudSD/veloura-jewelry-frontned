@@ -451,7 +451,7 @@ const Top = () => {
 									)}
 
 									<div className="lan-box">
-										{user?._id && <NotificationBell />}{' '}
+										{user?._id && <NotificationBell key={user._id} />}{' '}
 										<Button
 											disableRipple
 											className="btn-lang"

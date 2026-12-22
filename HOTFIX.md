@@ -1,0 +1,6 @@
+# Scoped production-base hotfix candidate (not released)
+Base: Vercel production SHA `98bc64643482b3bb31064dd529e1e6a34c04c8fe`. This branch intentionally does **not** merge develop; the 360 unrelated changed files between production and develop are out of scope. Compare it directly with the exact base. The authoritative backend authorization and authenticated notification protocol are a separate coordinated PR.
+
+The frontend removes paid guest-provider access (fixed shopping guide), raw HTML, token URL/query exposure, duplicate user-originated notifications, fake payment/shipment claims and unused newsletter data collection. It makes product fetch failures visible, supports mobile catalog/detail, keeps checkout editable for known pre-write denials and fails closed on uncertain responses.
+
+This candidate retains its original frozen Yarn v1 lock and Next 14.2.0 for a like-for-like build check. Next 14.x is outside supported LTS as of Dec 2026, so framework upgrade is a separate release prerequisite/risk decision rather than a claim this is fully patched. Pages Router has different applicability from App Router RSC advisories. See https://nextjs.org/support-policy and https://nextjs.org/blog/december-2026-security-release. Do not copy develop's different dependency graph or publish this branch without exact build verification and user approval.

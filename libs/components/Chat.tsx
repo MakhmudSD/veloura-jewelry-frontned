@@ -10,6 +10,7 @@ import { RippleBadge } from '../../scss/MaterialTheme/styled';
 import { useReactiveVar } from '@apollo/client';
 import { userVar } from '../../apollo/store';
 import { Member } from '../types/member/member';
+import { guideReply, MAX_GUIDE_TEXT } from '../assistant/guide';
 import { Messages, REACT_APP_API_URL } from '../config';
 import { sweetErrorAlert } from '../sweetAlert';
 
@@ -22,22 +23,22 @@ interface MessagePayload {
 // Keep it minimal; assert as Partial to avoid filling all Member fields
 const AI_MEMBER = {
   _id: 'veloura-ai',
-  memberNick: 'Veloura AI',
-  memberFullName: 'Veloura Assistant',
+  memberNick: 'Veloura Guide',
+  memberFullName: 'Veloura Shopping Guide',
   memberImage: '/img/icons/ai.png',
 } as Partial<Member> as Member;
 
 const Chat = () => {
   const chatContentRef = useRef<HTMLDivElement>(null);
   const [messagesList, setMessagesList] = useState<MessagePayload[]>([
-    { event: 'message', text: 'Welcome to Veloura ✨ How can I help?', memberData: AI_MEMBER },
+    { event: 'message', text: 'Welcome to Veloura. This is a fixed shopping guide, not live AI. Ask about products, sizing, care, or orders.', memberData: AI_MEMBER },
   ]);
   const [onlineUsers, setOnlineUsers] = useState<number>(1); // AI online
   const textInput = useRef<HTMLInputElement>(null);
   const [messageInput, setMessageInput] = useState<string>('');
   const [open, setOpen] = useState(false);
   const [openButton, setOpenButton] = useState(false);
-  const [streaming, setStreaming] = useState(false);
+  const streaming = false;
   const router = useRouter();
   const user = useReactiveVar(userVar);
 
@@ -62,112 +63,14 @@ const Chat = () => {
     if (e.key === 'Enter') onClickHandler();
   };
 
-  // Convert local messages to OpenAI format and stream back
-  const sendToAI = async (history: MessagePayload[]) => {
-    const toOpenAi = history.map((m) => ({
-      role: m.memberData?._id === AI_MEMBER._id ? 'assistant' : 'user',
-      content: m.text,
-    }));
-
-    const resp = await fetch('/api/ai/stream', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ messages: toOpenAi }),
-    });
-    if (!resp.body) throw new Error('No stream');
-
-    const reader = resp.body.getReader();
-    const decoder = new TextDecoder();
-    let buffer = '';
-
-    while (true) {
-      const { value, done } = await reader.read();
-      if (done) break;
-
-      buffer += decoder.decode(value, { stream: true });
-      const chunks = buffer.split('\n\n');
-      buffer = chunks.pop() || '';
-
-      for (const c of chunks) {
-        if (!c.startsWith('data:')) continue;
-        const payload = c.slice(5).trim();
-        if (!payload) continue;
-
-        try {
-          const parsed = JSON.parse(payload);
-
-          if (parsed.error) {
-            setMessagesList((prev) => {
-              const copy = [...prev];
-              copy[copy.length - 1] = {
-                event: 'message',
-                text: `⚠️ ${parsed.error}`,
-                memberData: AI_MEMBER,
-              };
-              return copy;
-            });
-            return;
-          }
-
-          const { delta, done: finished } = parsed;
-          if (delta) {
-            setMessagesList((prev) => {
-              const copy = [...prev];
-              const lastIdx = copy.length - 1;
-              copy[lastIdx] = {
-                ...copy[lastIdx],
-                text: (copy[lastIdx].text || '') + delta,
-              };
-              return copy;
-            });
-          }
-          if (finished) return;
-        } catch {
-          // ignore partial json
-        }
-      }
-    }
-  };
-
-  const onClickHandler = async () => {
-    const text = messageInput.trim();
-    if (!text) {
-      sweetErrorAlert(Messages.error4);
-      return;
-    }
-    if (streaming) return;
-
-    const userMsg: MessagePayload = {
-      event: 'message',
-      text,
-      memberData: user as Member,
-    };
-    const aiMsg: MessagePayload = {
-      event: 'message',
-      text: '',
-      memberData: AI_MEMBER,
-    };
-
-    const next = [...messagesList, userMsg, aiMsg];
-    setMessagesList(next);
+  const onClickHandler = () => {
+    const text = messageInput.trim().slice(0, MAX_GUIDE_TEXT);
+    if (!text) return;
+    setMessagesList((previous) => [...previous.slice(-20),
+      { event: 'message', text, memberData: user as Member },
+      { event: 'message', text: guideReply(text), memberData: AI_MEMBER },
+    ]);
     setMessageInput('');
-    setStreaming(true);
-
-    try {
-      await sendToAI(next);
-    } catch (err: any) {
-      setMessagesList((prev) => {
-        const copy = [...prev];
-        copy[copy.length - 1] = {
-          event: 'message',
-          text: 'Sorry—AI response failed. Please try again.',
-          memberData: AI_MEMBER,
-        };
-        return copy;
-      });
-    } finally {
-      setStreaming(false);
-    }
   };
 
   /** RENDER **/
@@ -190,7 +93,7 @@ const Chat = () => {
 
       <Stack className={`chat-frame ${open ? 'open' : ''}`}>
         <Box className={'chat-top'} component={'div'}>
-          <div style={{ fontFamily: 'Playfair Display, serif' }}>Veloura AI Chat</div>
+          <div style={{ fontFamily: 'Playfair Display, serif' }}>Veloura Shopping Guide · No live AI</div>
           <RippleBadge style={{ margin: '-10px 0 0 2px' }} badgeContent={onlineUsers} />
         </Box>
 
@@ -244,7 +147,7 @@ const Chat = () => {
         </Box>
 
         <Box className={'chat-bott'} component={'div'}>
-          <input
+          <input maxLength={MAX_GUIDE_TEXT}
             ref={textInput}
             autoFocus={true}
             disabled={!open || streaming}

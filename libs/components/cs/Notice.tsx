@@ -12,6 +12,7 @@ import ExpandLessRoundedIcon from '@mui/icons-material/ExpandLessRounded';
 import useDeviceDetect from '../../hooks/useDeviceDetect';
 import { useQuery } from '@apollo/client';
 import { GET_NOTICES } from '../../../apollo/user/query';
+import SafeHtml from '../common/SafeHtml';
 import { NoticeStatus } from '../../enums/notice.enum';
 
 const PAGE_LIMIT = 20;
@@ -34,7 +35,7 @@ const Notice = () => {
   const { data, loading, error, refetch } = useQuery(GET_NOTICES, {
     variables,
     fetchPolicy: 'cache-and-network',
-    onError: (e) => console.error('GET_NOTICES error:', e?.message, e?.graphQLErrors),
+    context: { silentErrors: true },
   });
 
   const notices = useMemo(() => data?.getNotices?.list ?? [], [data]);
@@ -96,7 +97,7 @@ const Notice = () => {
           {loading ? (
             <span>Loading...</span>
           ) : error ? (
-            <span>Error loading notices: {error.message}</span>
+            <span>Notices could not be loaded. Please try again.</span>
           ) : notices.length === 0 ? (
             <span>No notices found.</span>
           ) : (
@@ -152,11 +153,7 @@ const Notice = () => {
                     <Box className="notice-panel">
                       {/* If your content is HTML (e.g., from TUI Editor), render it safely */}
                       {ele?.noticeContent ? (
-                        <div
-                          className="notice-content-html"
-                          // If you sanitize server-side, this is fine. Otherwise consider adding a sanitizer.
-                          dangerouslySetInnerHTML={{ __html: ele.noticeContent }}
-                        />
+                        <SafeHtml html={ele.noticeContent} className="notice-content-html" />
                       ) : (
                         <Typography variant="body2" sx={{ opacity: 0.8 }}>
                           No content.
