@@ -1,7 +1,9 @@
 name: Frontend CI
 on:
+  pull_request:
+    branches: [develop]
   push:
-    branches: [dot/veloura-next16-20261222]
+    branches: [dot/veloura-live-hotfix-20261222, dot/veloura-next16-20261222]
 permissions:
   contents: read
 concurrency:
@@ -22,18 +24,16 @@ jobs:
         with:
           node-version: '22'
           cache: yarn
-      - run: npm exec --yes --package=yarn@1.22.22 -- yarn install --non-interactive
-      - uses: actions/upload-artifact@v4
-        with:
-          name: generated-yarn-lock
-          path: yarn.lock
-          retention-days: 1
+      - run: npm exec --yes --package=yarn@1.22.22 -- yarn install --frozen-lockfile --non-interactive
       - run: npm run test:offline
       - run: npx tsc --noEmit --incremental false
       - run: npm run build
+      - name: Report production build size
+        run: du -sh .next .next/static
       - name: Mock-only storefront browser regression
         run: CHROME_PATH="$(command -v google-chrome || command -v chromium)" npm run test:browser
       - name: Inspect existing lint debt (diagnostic only)
+        if: always()
         continue-on-error: true
         run: npm run lint -- --format json > lint-report.json
       - uses: actions/upload-artifact@v4
