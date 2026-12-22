@@ -147,6 +147,13 @@ export const CREATE_ORDER = gql`
   }
 }`;
   
+// Explicitly arbitrate unresolved requests against the same durable server key.
+export const ABANDON_ORDER_ATTEMPT = gql`
+  mutation AbandonOrderAttempt($requestId: String!) {
+    abandonOrderAttempt(requestId: $requestId) { status order { _id orderTotal } }
+  }
+`;
+
 // --- Update Order ---
 
 export const UPDATE_ORDER = gql`

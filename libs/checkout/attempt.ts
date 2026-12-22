@@ -22,7 +22,11 @@ export function beginAttempt(storage: AttemptStorage, memberId: string, input: F
   return attempt;
 }
 export function clearAttempt(storage: AttemptStorage, memberId: string, requestId: string) {
-  if (readAttempt(storage, memberId)?.requestId === requestId) storage.removeItem(key(memberId));
+  const existing = readAttempt(storage, memberId);
+  if (!existing) return true;
+  if (existing.requestId !== requestId) return false;
+  storage.removeItem(key(memberId));
+  return true;
 }
 export function sameCart(a: FrozenOrderRow[], b: FrozenOrderRow[] | null) {
   if (!b || a.length !== b.length) return false;

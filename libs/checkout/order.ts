@@ -42,3 +42,19 @@ export function isConfirmedOrderRejection(error: unknown): boolean {
     return codes.has(issue.extensions?.code ?? issue.code ?? '');
   });
 }
+
+/** Server-confirmed durable resolution. Any unexpected response shape is unknown. */
+export function confirmedAttemptResolution(value: unknown): {status:'ABANDONED'} | {status:'COMMITTED';receipt:{orderId:string;total:number}} | null {
+  if (!value || typeof value !== 'object') return null;
+  const row = value as {status?:unknown;order?:unknown};
+  if (row.status === 'ABANDONED' && row.order === null) return {status:'ABANDONED'};
+  if (row.status === 'COMMITTED') {
+    const receipt = confirmedOrder(row.order);
+    if (receipt) return {status:'COMMITTED',receipt};
+  }
+  return null;
+}
+/** Late responses may reconcile their own saved request, never mutate another session's UI. */
+export function currentCheckoutSession(memberId: string, mounted: boolean, user: {_id?:string;memberType?:string}): boolean {
+  return mounted && user._id === memberId && user.memberType === 'USER';
+}

@@ -1,3 +1,4 @@
+import { validAvailableStockInput } from '../../checkout/fulfillment';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/router';
 import { Button, Stack, Typography } from '@mui/material';
@@ -153,7 +154,7 @@ const AddNewProduct = ({ initialValues, ...props }: any) => {
     const locOk = !!insertProductData.productLocation && Object.values(ProductLocation).includes(insertProductData.productLocation as ProductLocation);
     const materialOk = !!insertProductData.productMaterial && Object.values(ProductMaterial).includes(insertProductData.productMaterial as ProductMaterial);
     const genderOk = !!insertProductData.productGender && Object.values(ProductGender).includes(insertProductData.productGender as ProductGender);
-    const stockOk = Number.isSafeInteger(insertProductData.productStock ?? 0) && (insertProductData.productStock ?? 0) >= 0;
+    const stockOk = validAvailableStockInput(insertProductData.productStock);
     const imgsOk = (insertProductData.productImages?.length ?? 0) > 0;
 
     return !(titleOk && priceOk && catOk && locOk && materialOk && genderOk && stockOk && imgsOk);
@@ -205,6 +206,7 @@ const AddNewProduct = ({ initialValues, ...props }: any) => {
 
   const insertProductHandler = useCallback(async () => {
     try {
+      if (!validAvailableStockInput(insertProductData.productStock)) throw new Error('Enter a valid available stock quantity, including 0 when out of stock.');
       const payload = buildCreatePayload(insertProductData);
       await createProduct({ variables: { input: payload } });
       await sweetMixinSuccessAlert('Created successfully!');
@@ -216,6 +218,7 @@ const AddNewProduct = ({ initialValues, ...props }: any) => {
 
   const updateProductHandler = useCallback(async () => {
     try {
+      if (!validAvailableStockInput(insertProductData.productStock)) throw new Error('Enter a valid available stock quantity, including 0 when out of stock.');
       const payload = buildUpdatePayload(insertProductData);
       if (!payload._id) throw new Error('Missing product id for update');
       await updateProduct({ variables: { input: payload } });
@@ -260,7 +263,7 @@ const AddNewProduct = ({ initialValues, ...props }: any) => {
 
             <Stack className="config-column">
               <Typography className="title">Available stock (excluding reserved units)</Typography>
-              <input type="number" min={0} step={1} className="description-input" value={insertProductData.productStock ?? 0}
+              <input type="number" required aria-label="Available stock (excluding reserved units)" min={0} max={2147483647} step={1} className="description-input" value={insertProductData.productStock ?? ''}
                 onChange={({target:{value}}) => setInsertProductData(prev => ({...prev, productStock: value === '' ? undefined : Number(value)}))} />
             </Stack>
             <Stack className="config-row">

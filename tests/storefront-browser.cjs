@@ -43,6 +43,12 @@ async function main() {
     let calls = 0, ai = 0, external = 0, writes = 0, fail = true;
     const mockWrites = [];
     const checkoutRequests = [];
+    const resolutionRequests = new Map();
+    const extraCheckoutRequests = new Map();
+    let releaseSwitch;
+    const switchGate = new Promise(resolve => { releaseSwitch = resolve; });
+    let switchFinished = false;
+    const fixtureToken = (role, memberId = role==='ADMIN'?'fixture-admin':'fixture-buyer') => [Buffer.from(JSON.stringify({alg:'HS256',typ:'JWT'})).toString('base64url'), Buffer.from(JSON.stringify({_id:memberId,memberType:role,memberStatus:'ACTIVE',memberNick:memberId,exp:Math.floor(Date.now()/1000)+3600})).toString('base64url'), 'not-a-real-signature'].join('.');
     let unauthorizedAdminReads = 0;
     let fulfillmentState = { _id:'fixture-order', orderStatus:'PAUSE', inventoryState:'NONE', orderTotal:123456, createdAt:'2026-12-01T00:00:00Z', __typename:'Order' };
     const routeContext = async (context, mode = 'guest') => {
@@ -64,6 +70,29 @@ async function main() {
             mockWrites.push(body.operationName);
             if (checkoutRequests.length === 1) return route.fulfill({status:503,headers:{'access-control-allow-origin':'*'},body:'synthetic connection failure'});
             data={data:{createOrder:{...fulfillmentState,orderDelivery:0,orderItems:[{_id:'fixture-line',itemQuantity:1,itemPrice:123456,productId:id,productData:product}]}}};
+          } else if (body?.operationName === 'CreateOrder' && mode.startsWith('buyer-')) {
+            const requests=extraCheckoutRequests.get(mode)||[];
+            requests.push(body.variables); extraCheckoutRequests.set(mode,requests);
+            mockWrites.push(body.operationName);
+            if (mode==='buyer-switch') {
+              await switchGate;
+              try { return await route.fulfill({status:503,headers:{'access-control-allow-origin':'*'},body:'delayed synthetic failure'}); }
+              catch { return; } finally { switchFinished=true; }
+            }
+            if (requests.length===1) return route.fulfill({status:503,headers:{'access-control-allow-origin':'*'},body:'synthetic connection failure'});
+            if (mode==='buyer-abandon' && requests.length===2) data={errors:[{message:'Fixture price changed',extensions:{code:'BAD_REQUEST'}}]};
+            else if (mode==='buyer-unknown') data={errors:[{message:'Fixture auth rejected',extensions:{code:'UNAUTHENTICATED'}}]};
+            else data={data:{createOrder:{...fulfillmentState,orderTotal:requests.at(-1).input.reduce((sum,row)=>sum+row.itemPrice*row.itemQuantity,0),orderDelivery:0,orderItems:[{_id:'fixture-line',itemQuantity:requests.at(-1).input[0].itemQuantity,itemPrice:123456,productId:id,productData:product}]}}};
+          } else if (body?.operationName === 'AbandonOrderAttempt' && ['buyer-abandon','buyer-committed','buyer-unknown'].includes(mode)) {
+            const requests=resolutionRequests.get(mode)||[];
+            requests.push(body.variables); resolutionRequests.set(mode,requests);
+            mockWrites.push(body.operationName);
+            assert.equal(body.variables.requestId,extraCheckoutRequests.get(mode)[0].requestId);
+            if(mode==='buyer-unknown') return route.fulfill({status:503,headers:{'access-control-allow-origin':'*'},body:'synthetic unresolved abandonment'});
+            data={data:{abandonOrderAttempt:{status:mode==='buyer-abandon'?'ABANDONED':'COMMITTED',order:mode==='buyer-abandon'?null:fulfillmentState}}};
+          } else if (body?.operationName==='Login' && mode==='buyer-switch') {
+            mockWrites.push(body.operationName);
+            data={data:{login:{__typename:'Member',_id:'fixture-buyer-b',memberType:'USER',memberStatus:'ACTIVE',memberAuthType:'EMAIL',memberPhone:'',memberNick:'fixture-buyer-b',memberFullName:'Fixture B',memberImage:null,memberAddress:'',memberDesc:'',memberWarnings:0,memberBlocks:0,memberProducts:0,memberRank:0,memberPoints:0,memberLikes:0,memberViews:0,deletedAt:null,createdAt:'2026-12-01T00:00:00Z',updatedAt:'2026-12-01T00:00:00Z',accessToken:fixtureToken('USER','fixture-buyer-b')}}};
           } else if (mode === 'admin' && ['ProcessOrderByAdmin','FinishOrderByAdmin','CancelOrderByAdmin'].includes(body?.operationName)) {
             mockWrites.push(body.operationName);
             if(body.operationName==='ProcessOrderByAdmin') fulfillmentState={...fulfillmentState,orderStatus:'PROCESS',inventoryState:'RESERVED'};
@@ -154,7 +183,6 @@ async function main() {
     await mobilePage.getByText('Sign in with a customer or store account to send an in-app inquiry.', {exact:false}).waitFor({timeout:10000});
     console.log('PASS footer copy is honest and desktop/mobile guest inquiry never submits');
     // Fresh synthetic sessions. Every mutation intercepted by the loopback mock, never a provider/production write.
-    const fixtureToken = role => [Buffer.from(JSON.stringify({alg:'HS256',typ:'JWT'})).toString('base64url'), Buffer.from(JSON.stringify({_id:role==='ADMIN'?'fixture-admin':'fixture-buyer',memberType:role,memberStatus:'ACTIVE',memberNick:'Fixture',exp:Math.floor(Date.now()/1000)+3600})).toString('base64url'), 'not-a-real-signature'].join('.');
     await page.goto(app+'/_admin/orders',{waitUntil:'domcontentloaded'});
     await page.waitForURL(app+'/',{timeout:15000});
     assert.equal(unauthorizedAdminReads,0,'signed-out admin route cannot fetch protected orders');
@@ -180,6 +208,70 @@ async function main() {
     assert.match(checkoutRequests[0].requestId,/^[0-9a-f-]{36}$/);
     console.log('PASS checkout ambiguity survives reload; explicit retry uses exact request UUID and lines');
     await buyer.close();
+    const setupBuyer = async (mode, memberId='fixture-buyer')=>{
+      const ctx=await browser.newContext(); await routeContext(ctx,mode);
+      await ctx.addInitScript(({token,cart})=>{if(!localStorage.getItem('accessToken'))localStorage.setItem('accessToken',token);if(!localStorage.getItem('fixture-cart-initialized')){localStorage.setItem('velouraCart',JSON.stringify(cart));localStorage.setItem('fixture-cart-initialized','1');}}, {token:fixtureToken('USER',memberId),cart:[{id,_id:id,productId:id,productTitle:'Synthetic ring',productImages:'/img/banner/header1.svg',productPrice:123456,itemQuantity:1}]});
+      const p=await ctx.newPage(); await p.goto(app+'/checkout',{waitUntil:'domcontentloaded'});
+      await p.getByRole('checkbox',{name:'I understand this creates a demo order without charging me.'}).check({timeout:10000});
+      await p.getByRole('button',{name:'Place demo order (no payment)'}).click();
+      return {ctx,p};
+    };
+    const rejected = await setupBuyer('buyer-abandon');
+    await rejected.p.getByText(/Unable to confirm the saved order request/).waitFor({timeout:10000});
+    await rejected.p.getByRole('button',{name:'Retry same saved request'}).click();
+    await rejected.p.getByText(/The retry was rejected/).waitFor({timeout:10000});
+    assert.equal(await rejected.p.getByRole('button',{name:'Place demo order (no payment)'}).isDisabled(),true);
+    await rejected.p.getByRole('button',{name:'Cancel unresolved request',exact:true}).click();
+    assert.equal(resolutionRequests.has('buyer-abandon'),false,'explicit confirmation before durable abandon');
+    await rejected.p.getByRole('button',{name:'Confirm cancellation of unresolved request'}).click();
+    await rejected.p.getByText(/unresolved request was cancelled/).waitFor({timeout:10000});
+    assert.equal(await rejected.p.evaluate(()=>sessionStorage.getItem('veloura:pendingDemoOrder:fixture-buyer')),null);
+    assert.equal(await rejected.p.getByRole('checkbox',{name:'I understand this creates a demo order without charging me.'}).isChecked(),false);
+    await rejected.p.getByRole('button',{name:'Increase quantity'}).click();
+    await rejected.p.getByRole('checkbox',{name:'I understand this creates a demo order without charging me.'}).check();
+    await rejected.p.getByRole('button',{name:'Place demo order (no payment)'}).click();
+    await rejected.p.getByText('Demo order recorded',{exact:true}).waitFor({timeout:15000});
+    const retired=extraCheckoutRequests.get('buyer-abandon');
+    assert.deepEqual(retired[0],retired[1]);assert.notEqual(retired[2].requestId,retired[0].requestId);assert.equal(retired[2].input[0].itemQuantity,2);
+    await rejected.ctx.close();
+    console.log('PASS price/stock rejection remains locked until explicit ABANDONED terminal result; updated cart gets a new key');
+    const committed=await setupBuyer('buyer-committed');
+    await committed.p.getByText(/Unable to confirm the saved order request/).waitFor({timeout:10000});
+    await committed.p.getByRole('button',{name:'Cancel unresolved request',exact:true}).click();
+    await committed.p.getByRole('button',{name:'Confirm cancellation of unresolved request'}).click();
+    await committed.p.getByText('Demo order recorded',{exact:true}).waitFor({timeout:15000});
+    assert.equal(extraCheckoutRequests.get('buyer-committed').length,1,'COMMITTED resolution never places a duplicate order');
+    await committed.ctx.close();
+    console.log('PASS COMMITTED cancellation response displays the existing receipt, no new create');
+    const unknown=await setupBuyer('buyer-unknown');
+    await unknown.p.getByText(/Unable to confirm the saved order request/).waitFor({timeout:10000});
+    await unknown.p.getByRole('button',{name:'Retry same saved request'}).click();
+    await unknown.p.getByText(/The retry was rejected/).waitFor({timeout:10000});
+    await unknown.p.getByRole('button',{name:'Cancel unresolved request',exact:true}).click();
+    await unknown.p.getByRole('button',{name:'Confirm cancellation of unresolved request'}).click();
+    await unknown.p.getByText(/Unable to confirm cancellation/).waitFor({timeout:10000});
+    assert.equal(await unknown.p.getByRole('button',{name:'Place demo order (no payment)'}).isDisabled(),true);
+    assert.ok(await unknown.p.evaluate(()=>sessionStorage.getItem('veloura:pendingDemoOrder:fixture-buyer')));
+    await unknown.ctx.close();
+    console.log('PASS auth rejection and unknown cancellation retain exact locked key');
+    const switching=await setupBuyer('buyer-switch','fixture-buyer-a');
+    for(let i=0;!extraCheckoutRequests.get('buyer-switch')&&i<40;i++)await wait(50);
+    assert.equal(extraCheckoutRequests.get('buyer-switch')?.length,1);
+    // Use the actual Pages Router to navigate without unloading the document, preserving delayed A request.
+    await switching.p.evaluate(()=>window.next.router.push('/account/join?referrer=/checkout'));
+    await switching.p.getByPlaceholder('Enter Nickname').fill('fixture-buyer-b');
+    await switching.p.getByPlaceholder('Enter Password').fill('fixture-only-password');
+    await switching.p.getByRole('checkbox',{name:/I agree to the.*Terms/i}).check();
+    await switching.p.getByRole('button',{name:'LOGIN',exact:true}).click();
+    await switching.p.waitForURL(app+'/checkout',{timeout:15000});
+    await switching.p.getByRole('checkbox',{name:'I understand this creates a demo order without charging me.'}).waitFor({timeout:10000});
+    releaseSwitch(); for(let i=0;!switchFinished&&i<40;i++)await wait(50);
+    await wait(200);
+    assert.equal(await switching.p.getByText(/Unable to confirm the saved order request|The order request was rejected|The retry was rejected/).count(),0);
+    assert.ok(await switching.p.evaluate(()=>sessionStorage.getItem('veloura:pendingDemoOrder:fixture-buyer-a')));
+    assert.equal(await switching.p.evaluate(()=>sessionStorage.getItem('veloura:pendingDemoOrder:fixture-buyer-b')),null);
+    await switching.ctx.close();
+    console.log('PASS delayed A failure cannot appear in B checkout; A key remains scoped');
     const admin=await browser.newContext();
     await routeContext(admin,'admin');
     await admin.addInitScript(token=>localStorage.setItem('accessToken',token),fixtureToken('ADMIN'));
@@ -198,7 +290,7 @@ async function main() {
     assert.equal(mockWrites.filter(x=>x==='FinishOrderByAdmin').length,1);
     console.log('PASS synthetic admin confirmation, reserve and consume workflow');
     await admin.close();
-    assert.deepEqual(mockWrites,['CreateOrder','CreateOrder','ProcessOrderByAdmin','FinishOrderByAdmin']);
+    assert.deepEqual(mockWrites,['CreateOrder','CreateOrder','CreateOrder','CreateOrder','AbandonOrderAttempt','CreateOrder','CreateOrder','AbandonOrderAttempt','CreateOrder','CreateOrder','AbandonOrderAttempt','CreateOrder','Login','ProcessOrderByAdmin','FinishOrderByAdmin']);
     assert.equal(writes, 0, 'no ordering/auth/mutation calls');
     assert.equal(ai, 0, 'no model requests');
     assert.equal(external, 0, 'no remote browser requests');

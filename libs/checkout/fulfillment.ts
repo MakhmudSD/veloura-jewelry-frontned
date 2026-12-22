@@ -19,3 +19,6 @@ export function availableStock(product: {productStatus?: string; productStock?: 
 export function canAddToCart(product: {productStatus?:string;productStock?:number}, current: number, quantity: number): boolean {
   return Number.isSafeInteger(current) && current>=0 && Number.isSafeInteger(quantity) && quantity>0 && current+quantity<=Math.min(99,availableStock(product));
 }
+export function validAvailableStockInput(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && value <= 2147483647;
+}

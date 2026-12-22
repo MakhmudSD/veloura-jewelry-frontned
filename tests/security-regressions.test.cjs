@@ -184,3 +184,20 @@ test('available stock is never invented and cart additions respect actual availa
  assert.equal(canAddToCart({productStatus:'AVAILABLE',productStock:200},99,1),false);
  assert.equal(canAddToCart({productStatus:'AVAILABLE',productStock:2},1,1),true);
 });
+
+test('only durable arbitration states permit unlocking an ambiguous attempt', () => {
+  const {confirmedAttemptResolution,currentCheckoutSession}=require('../libs/checkout/order.ts');
+  assert.deepEqual(confirmedAttemptResolution({status:'ABANDONED',order:null}),{status:'ABANDONED'});
+  assert.deepEqual(confirmedAttemptResolution({status:'COMMITTED',order:{_id:'fixture',orderTotal:0}}),{status:'COMMITTED',receipt:{orderId:'fixture',total:0}});
+  for(const malformed of [null,{}, {status:'ABANDONED'}, {status:'ABANDONED',order:{_id:'fixture',orderTotal:0}}, {status:'COMMITTED',order:null}, {status:'COMMITTED',order:{_id:'fixture',orderTotal:'0'}},{status:'UNKNOWN',order:null}]) assert.equal(confirmedAttemptResolution(malformed),null);
+  assert.equal(currentCheckoutSession('a',true,{_id:'b',memberType:'USER'}),false);
+  assert.equal(currentCheckoutSession('a',false,{_id:'a',memberType:'USER'}),false);
+  assert.equal(currentCheckoutSession('a',true,{_id:'a',memberType:'ADMIN'}),false);
+  assert.equal(currentCheckoutSession('a',true,{_id:'a',memberType:'USER'}),true);
+});
+
+test('seller must enter stock explicitly; zero is valid but empty/fractional/overflow are not',()=>{
+ const {validAvailableStockInput}=require('../libs/checkout/fulfillment.ts');
+ assert.equal(validAvailableStockInput(0),true);assert.equal(validAvailableStockInput(15),true);
+ for(const bad of [undefined,null,'', '0', -1,1.5,Infinity,NaN,2147483648])assert.equal(validAvailableStockInput(bad),false);
+});
