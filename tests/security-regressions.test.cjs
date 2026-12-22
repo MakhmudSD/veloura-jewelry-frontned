@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const { startNotificationSession, notificationSocketUrl } = require('../libs/notifications/session.ts');
 const { guideQuestion, guideReply } = require('../libs/assistant/guide.ts');
 const handler = require('../pages/api/ai/stream.ts').default;
-const { orderInput, confirmedOrder } = require('../libs/checkout/order.ts');
+const { orderInput, confirmedOrder, isConfirmedOrderRejection } = require('../libs/checkout/order.ts');
 const { catalogState, readCatalogInput } = require('../libs/catalog/queryState.ts');
 
 test('socket URL never carries credentials, uses only one path, HTTPS disallows cleartext', () => {
@@ -111,7 +111,9 @@ test('catalog failure is distinct from empty and loading; deep link is bounded',
 test('checkout input excludes card data, duplicate and invalid rows; receipt requires actual result', () => {
   const row={productId:'synthetic',itemQuantity:2,productPrice:123,cardNumber:'not-a-real-number'};
   assert.deepEqual(orderInput([row]),[{productId:'synthetic',itemQuantity:2,itemPrice:123}]);
-  assert.equal(orderInput([row,row]),null);assert.equal(orderInput([{...row,itemQuantity:0}]),null);
+  assert.equal(orderInput([row,row]),null);assert.equal(orderInput([{...row,itemQuantity:100}]),null);
+  assert.equal(orderInput(Array.from({length:51},(_,i)=>({...row,productId:String(i)}))),null);
+  assert.ok(orderInput([{...row,itemQuantity:99,productPrice:0}]));assert.equal(orderInput([{...row,itemQuantity:0}]),null);
   assert.equal(confirmedOrder({}),null);assert.equal(confirmedOrder({_id:'x',orderTotal:'123'}),null);
   assert.deepEqual(confirmedOrder({_id:'test-order',orderTotal:246}),{orderId:'test-order',total:246});
 });
@@ -119,4 +121,15 @@ test('public query documents omit accessToken; no public provider key or card fi
   for (const f of ['apollo/user/query.ts','apollo/admin/query.ts']) assert.doesNotMatch(fs.readFileSync(f,'utf8'),/\baccessToken\b/);
   assert.doesNotMatch(fs.readFileSync('pages/api/ai/stream.ts','utf8'),/OPENAI_API_KEY|fetch\(/);
   assert.doesNotMatch(fs.readFileSync('pages/checkout/index.tsx','utf8'),/cardNumber|cardCvv|cardExpiry/);
+});
+
+test('only known explicit pre-write checkout errors permit manual retry', () => {
+  const rejection = { extensions: { code: 'BAD_REQUEST' }, message: 'private stock detail' };
+  assert.equal(isConfirmedOrderRejection({ graphQLErrors: [rejection] }), true);
+  assert.equal(isConfirmedOrderRejection({ graphQLErrors: [{code:'FORBIDDEN'}] }), true);
+  assert.equal(isConfirmedOrderRejection({ networkError:{statusCode:400,result:{errors:[rejection]}} }), true);
+  assert.equal(isConfirmedOrderRejection({ networkError:{statusCode:500,result:{errors:[rejection]}} }), false);
+  assert.equal(isConfirmedOrderRejection({ networkError:new Error('timeout') }), false);
+  assert.equal(isConfirmedOrderRejection({ graphQLErrors:[rejection,{extensions:{code:'INTERNAL_SERVER_ERROR'}}] }), false);
+  assert.equal(isConfirmedOrderRejection(new Error('unknown result')), false);
 });

@@ -90,10 +90,10 @@ const CategoryProducts = (props: CategoryProductsProps) => {
 
           <Stack className={'info-box'}>
             <span>{t('Shop by Category')}</span>
-            <h1>{t('Fresh Styles, Limitless Performance')}</h1>
+            <h1>{t('Find your next piece')}</h1>
             <p>
               {t(
-                'Explore our latest collections, crafted with innovation and style, to elevate your workout game to new heights.'
+                'Explore jewelry by category and find pieces that suit your style.'
               )}
             </p>
           </Stack>
@@ -122,10 +122,10 @@ const CategoryProducts = (props: CategoryProductsProps) => {
         <Stack className={'container'}>
           <Stack className={'info-box'}>
             <h3>{t('Shop by Category')}</h3>
-            <h1>{t('Fresh Styles, Limitless Performance')}</h1>
+            <h1>{t('Find your next piece')}</h1>
             <p>
               {t(
-                'Explore our latest collections, crafted with innovation and style, to elevate your workout game to new heights.'
+                'Explore jewelry by category and find pieces that suit your style.'
               )}
             </p>
             <div className="heading-underline" />

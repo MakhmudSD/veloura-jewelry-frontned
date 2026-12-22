@@ -5,7 +5,7 @@ import { useRouter } from 'next/router';
 import { basketItemsVar, clearBasket, setBasketItems, userVar } from '../../apollo/store';
 import { CREATE_ORDER } from '../../apollo/user/mutation';
 import withLayoutBasic from '../../libs/components/layout/LayoutBasic';
-import { confirmedOrder, orderInput } from '../../libs/checkout/order';
+import { confirmedOrder, isConfirmedOrderRejection, orderInput } from '../../libs/checkout/order';
 
 const Checkout = () => {
   const items = useReactiveVar(basketItemsVar);
@@ -41,10 +41,14 @@ const Checkout = () => {
       try { sessionStorage.setItem('veloura:lastDemoOrder', JSON.stringify({ ...confirmed, memberId: user._id })); } catch {}
       clearBasket();
       await router.push('/checkout/success');
-    } catch {
-      // Never automatically repeat a write after an ambiguous response.
-      setUncertain(true);
-      setMessage('We could not confirm this order. Check My Orders before placing another order. Your cart is retained if creation was not confirmed.');
+    } catch (error) {
+      if (isConfirmedOrderRejection(error)) {
+        setMessage('The order was rejected before creation. Check sign-in, current price, quantity and availability. Your cart is editable.');
+      } else {
+        // Never automatically repeat a write after an ambiguous response.
+        setUncertain(true);
+        setMessage('We could not confirm this order. Check My Orders before placing another order. Your cart is retained if creation was not confirmed.');
+      }
     } finally {
       inFlight.current = false;
       setLoading(false);
@@ -64,12 +68,12 @@ const Checkout = () => {
         <Stack direction="row" alignItems="center">
           <Button aria-label="Decrease quantity" disabled={loading || uncertain || item.itemQuantity <= 1} onClick={() => setBasketItems(items.map((row, i) => i === index ? { ...row, itemQuantity: row.itemQuantity - 1 } : row))}>−</Button>
           <Typography>{item.itemQuantity}</Typography>
-          <Button aria-label="Increase quantity" disabled={loading || uncertain || item.itemQuantity >= 100} onClick={() => setBasketItems(items.map((row, i) => i === index ? { ...row, itemQuantity: row.itemQuantity + 1 } : row))}>+</Button>
+          <Button aria-label="Increase quantity" disabled={loading || uncertain || item.itemQuantity >= 99} onClick={() => setBasketItems(items.map((row, i) => i === index ? { ...row, itemQuantity: row.itemQuantity + 1 } : row))}>+</Button>
         </Stack>
         <Button disabled={loading || uncertain} onClick={() => setBasketItems(items.filter((_, i) => i !== index))}>Remove</Button>
       </Stack>)}
       {input ? <Typography variant="h6">Estimated item total: ₩{quotedTotal?.toLocaleString()}</Typography>
-        : <Alert severity="warning">Your cart contains duplicate or invalid items. Remove them before continuing.</Alert>}
+        : <Alert severity="warning">Your cart has duplicate or invalid items. Limit: 50 distinct products and 99 units per item. Adjust the cart before continuing.</Alert>}
       <Typography variant="body2">The server checks current prices, quantity and availability before creating the order.</Typography>
       <FormControlLabel control={<Checkbox checked={accepted} onChange={e => setAccepted(e.target.checked)} />} label="I understand this creates a demo order without charging me." />
       {message && <Alert severity="warning">{message}</Alert>}

@@ -127,7 +127,7 @@ const MyOrders: NextPage = ({ initialInput }: any) => {
   };
 
 
-  const EXCLUDED = new Set([OrderStatus.CANCEL, OrderStatus.DELETE]);
+  const EXCLUDED = new Set([OrderStatus.DELETE]);
 
   const matchesActiveTab = (o: any) => {
     if (!o) return false;
@@ -147,7 +147,7 @@ const MyOrders: NextPage = ({ initialInput }: any) => {
       );
     }
     if (tab === OrderStatus.FINISH) {
-      return o?.orderStatus === OrderStatus.FINISH || eff === OrderStatus.FINISH;
+      return [OrderStatus.FINISH, OrderStatus.CANCEL].includes(o?.orderStatus);
     }
     return o?.orderStatus === tab || eff === tab;
   };
@@ -182,7 +182,7 @@ const MyOrders: NextPage = ({ initialInput }: any) => {
             onClick={() => changeStatusHandler(OrderStatus.FINISH)}
             className={searchFilter.orderStatus === OrderStatus.FINISH ? 'active-tab-name' : 'tab-name'}
           >
-            Completed
+            Completed / cancelled
           </Typography>
         </Stack>
 
@@ -277,9 +277,9 @@ const MyOrders: NextPage = ({ initialInput }: any) => {
                     )}
 
                       {/* Delete only in FINISH */}
-                      {effective === OrderStatus.FINISH && (
+                      {(effective === OrderStatus.FINISH || effective === OrderStatus.CANCEL) && (
                         <>
-                          <Typography className="arrived-msg">Order completed</Typography>
+                          <Typography className="arrived-msg">{effective === OrderStatus.CANCEL ? 'Order cancelled' : 'Order completed'}</Typography>
                           <Button
                             variant="outlined"
                             color="error"

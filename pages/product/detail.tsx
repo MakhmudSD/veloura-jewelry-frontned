@@ -520,12 +520,12 @@ const ProductDetail: NextPage = ({ initialComment, initialInput, ...props }: any
 									{
 										key: 'shipping',
 										label: 'Shipping',
-										content: 'Estimated delivery: 12–26 days internationally. Express options available at checkout. Free shipping on orders over KRW 150,000.',
+										content: 'Ask the store about delivery options and costs.',
 									},
 									{
 										key: 'returns',
 										label: 'Returns',
-										content: 'Free returns within 30 days of purchase. Items must be unworn and in original packaging. Personalized pieces are non-returnable.',
+										content: 'Confirm return terms with the store before ordering.',
 									},
 								].map(({ key, label, content }) => (
 									<Box key={key} className="detail-accordion">

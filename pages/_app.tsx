@@ -7,27 +7,13 @@ import { light } from '../scss/MaterialTheme';
 import { ApolloProvider } from '@apollo/client';
 import { useApollo } from '../apollo/client';
 import { appWithTranslation } from 'next-i18next';
-import { Judson, Inter } from 'next/font/google';
+import '../scss/local-fonts.css';
 import { VelouraToastContainer, VelouraConfirmDialog } from '../libs/components/common/VelouraToast';
 import Chat from '../libs/components/Chat';
 import '../scss/app.scss';
 import '../scss/pc/main.scss';
 import '../scss/mobile/main.scss';
 import 'swiper/css/effect-coverflow';
-
-const judson = Judson({
-	weight: ['400', '700'],
-	subsets: ['latin'],
-	variable: '--font-judson',
-	display: 'swap',
-});
-
-const inter = Inter({
-	subsets: ['latin'],
-	weight: ['300', '400', '500', '600'],
-	variable: '--font-inter',
-	display: 'swap',
-});
 
 const App = ({ Component, pageProps }: AppProps) => {
 	// @ts-ignore
@@ -57,7 +43,7 @@ const App = ({ Component, pageProps }: AppProps) => {
 			<ThemeProvider theme={theme}>
 				<CssBaseline />
 				<div
-					className={`${judson.variable} ${inter.variable} page-transition${transitioning ? ' page-exit' : ' page-enter'}`}
+					className={`page-transition${transitioning ? ' page-exit' : ' page-enter'}`}
 					style={{ minHeight: '100%' }}
 				>
 					<Component {...pageProps} />
