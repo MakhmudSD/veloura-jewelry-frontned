@@ -4,7 +4,7 @@ export const REACT_APP_API_URL =
   (isBrowser ? process.env.NEXT_PUBLIC_API_URL : process.env.REACT_APP_API_URL) ||
   process.env.NEXT_PUBLIC_API_URL ||
   process.env.REACT_APP_API_URL ||
-  'http://localhost:3004';
+  (process.env.NODE_ENV === 'production' ? 'https://veloura-api-rpx7.onrender.com' : 'http://localhost:3004');
 
 export const REACT_APP_API_GRAPHQL_URL =
   (isBrowser ? process.env.NEXT_PUBLIC_API_GRAPHQL_URL : process.env.REACT_APP_API_GRAPHQL_URL) ||
@@ -16,7 +16,7 @@ export const REACT_APP_API_WS =
   (isBrowser ? process.env.NEXT_PUBLIC_API_WS : process.env.REACT_APP_API_WS) ||
   process.env.NEXT_PUBLIC_API_WS ||
   process.env.REACT_APP_API_WS ||
-  `ws://localhost:3004/ws`;
+  REACT_APP_API_GRAPHQL_URL;
 
 // Optionally export site origin too
 export const NEXT_PUBLIC_SITE_ORIGIN =

@@ -15,9 +15,9 @@ const Shipping = () => {
                             <img src="/img/shipping/delivery.svg" alt="Shipping Icon" />
                         </Stack>
                         <Stack className="shipping-info">
-                            <h1>{t('FREE SHIPPING')}</h1>
+                            <h1>{t('Delivery information')}</h1>
                             <p>
-                                {t('Happy to offer international shipping for a flat rate of $40')}
+                                {t('Confirm delivery options and costs with the store.')}
                             </p>
                         </Stack>                                
                     </Stack>
@@ -26,9 +26,9 @@ const Shipping = () => {
                             <img src="/img/shipping/customer-servic.svg" alt="CS Icon" />
                         </Stack>
                         <Stack className="shipping-info">
-                            <h1>{t('Support 24/7')}</h1>
+                            <h1>{t('Customer Service')}</h1>
                             <p>
-                                {t('Contact Us 24 Hours A Day, 7 Days A Week')}
+                                {t('Visit Customer Service for questions about the platform.')}
                             </p>
                         </Stack>                                
                     </Stack>
@@ -37,9 +37,9 @@ const Shipping = () => {
                             <img src="/img/shipping/return.svg" alt="Return Icon" />
                         </Stack>
                         <Stack className="shipping-info">
-                            <h1>{t('EASY RETURNS')}</h1>
+                            <h1>{t('Returns information')}</h1>
                             <p>
-                                {t('Return  within 30 days for a full refund or exchange.')}
+                                {t('Confirm return terms with the store before ordering.')}
                             </p>
                         </Stack>                                
                     </Stack>
@@ -48,9 +48,9 @@ const Shipping = () => {
                             <img src="/img/shipping/payment.svg" alt="Payment Icon" />
                         </Stack>
                         <Stack className="shipping-info">
-                            <h1>{t('100% Secure')}</h1>
+                            <h1>{t('Demo checkout')}</h1>
                             <p>
-                                {t('Shop with confidence knowing your data is protected.')}
+                                {t('No card details are required; payments are not processed.')}
                             </p>
                         </Stack>                                
                     </Stack>
@@ -66,9 +66,9 @@ const Shipping = () => {
                         <img src="/img/shipping/delivery.svg" alt="Shipping Icon" />
                     </Stack>
                     <Stack className="shipping-info">
-                        <h1>{t('FREE SHIPPING')}</h1>
+                        <h1>{t('Delivery information')}</h1>
                         <p>
-                        {t('Happy to offer international shipping for a flat rate of $40')}
+                        {t('Confirm delivery options and costs with the store.')}
                         </p>
                     </Stack>                                
                 </Stack>
@@ -77,9 +77,9 @@ const Shipping = () => {
                         <img src="/img/shipping/customer-servic.svg" alt="CS Icon" />
                     </Stack>
                     <Stack className="shipping-info">
-                        <h1>{t('Support 24/7')}</h1>
+                        <h1>{t('Customer Service')}</h1>
                         <p>
-                            {t('Contact Us 24 Hours A Day, 7 Days A Week')}
+                            {t('Visit Customer Service for questions about the platform.')}
                         </p>
                     </Stack>                                
                 </Stack>
@@ -88,9 +88,9 @@ const Shipping = () => {
                         <img src="/img/shipping/return.svg" alt="Return Icon" />
                     </Stack>
                     <Stack className="shipping-info">
-                        <h1>{t('EASY RETURNS')}</h1>
+                        <h1>{t('Returns information')}</h1>
                         <p>
-                            {t('Return  within 30 days for a full refund or exchange.')}
+                            {t('Confirm return terms with the store before ordering.')}
                         </p>
                     </Stack>                                
                 </Stack>
@@ -99,9 +99,9 @@ const Shipping = () => {
                         <img src="/img/shipping/payment.svg" alt="Payment Icon" />
                     </Stack>
                     <Stack className="shipping-info">
-                        <h1>{t('100% Secure')}</h1>
+                        <h1>{t('Demo checkout')}</h1>
                         <p>
-                            {t('Shop with confidence knowing your data is protected.')}
+                            {t('No card details are required; payments are not processed.')}
                         </p>
                     </Stack>                                
                 </Stack>

@@ -7,12 +7,10 @@ import { useMutation, useQuery, useReactiveVar } from '@apollo/client';
 import { userVar } from '../../../apollo/store';
 import { T } from '../../types/common';
 import { BoardArticle } from '../../types/board-article/board-article';
-import { CREATE_NOTIFICATION, LIKE_TARGET_BOARD_ARTICLE } from '../../../apollo/user/mutation';
+import { LIKE_TARGET_BOARD_ARTICLE } from '../../../apollo/user/mutation';
 import { GET_BOARD_ARTICLES } from '../../../apollo/user/query';
 import { sweetTopSmallSuccessAlert } from '../../sweetAlert';
 import { Messages } from '../../config';
-import { NotificationGroup, NotificationType } from '../../enums/notification.enum';
-import { CreateNotificationInput } from '../../types/notification/notification';
 
 const MyArticles: NextPage = ({ initialInput, ...props }: T) => {
 	const device = useDeviceDetect();
@@ -26,7 +24,6 @@ const MyArticles: NextPage = ({ initialInput, ...props }: T) => {
 
 	/** APOLLO REQUESTS **/
 	const [likeTargetBoardArticle] = useMutation(LIKE_TARGET_BOARD_ARTICLE);
-	const [createNotification] = useMutation(CREATE_NOTIFICATION);
 
 	const {
 		loading: boardArticlesLoading,
@@ -51,12 +48,6 @@ const MyArticles: NextPage = ({ initialInput, ...props }: T) => {
 		setSearchCommunity({ ...searchCommunity, page: value });
 	};
 
-	const notifyMember = async (input: CreateNotificationInput) => {
-		try {
-			await createNotification({ variables: { input } });
-		} catch (_e) {}
-	};
-
 	const likeBoardArticleHandler = async (e: T, user: any, id: string) => {
 		try {
 			e.stopPropagation();
@@ -67,16 +58,6 @@ const MyArticles: NextPage = ({ initialInput, ...props }: T) => {
 			await likeTargetBoardArticle({ variables: { input: id } });
 			await boardArticlesRefetch({ input: searchCommunity });
 			await sweetTopSmallSuccessAlert('Success! Article liked successfully!', 700);
-			if (article?.memberId && article.memberId !== user._id) {
-				void notifyMember({
-					notificationType: NotificationType.LIKE,
-					notificationGroup: NotificationGroup.ARTICLE,
-					notificationTitle: 'New like',
-					notificationDesc: `${user.memberNick ?? 'Someone'} liked your article.`,
-					authorId: user._id,
-					receiverId: article.memberId,
-				});
-			}
 		} catch (_error) {}
 	};
 

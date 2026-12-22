@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import '@toast-ui/editor/dist/toastui-editor.css';
 import { Box, Stack, CircularProgress } from '@mui/material';
 import dynamic from 'next/dynamic';
+import SafeHtml from '../common/SafeHtml';
 import type { ViewerProps } from '@toast-ui/react-editor';
 
 const Viewer = dynamic<ViewerProps>(
@@ -31,49 +32,11 @@ const TViewer = ({ markdown }: { markdown: string }) => {
       <Box component="div" sx={{ m: '40px' }}>
         {editorLoaded ? (
           isHTML(markdown) ? (
-            <Box
-              sx={{
-                fontFamily: 'inherit',
-                fontSize: '16px',
-                lineHeight: '1.6',
-                color: '#333',
-              }}
-              dangerouslySetInnerHTML={{ __html: markdown }}
-            />
+            <SafeHtml html={markdown} />
           ) : (
             <Viewer
               initialValue={markdown}
               usageStatistics={false}
-              customHTMLRenderer={{
-                htmlBlock: {
-                  iframe(node: any) {
-                    return [
-                      {
-                        type: 'openTag',
-                        tagName: 'iframe',
-                        outerNewLine: true,
-                        attributes: node.attrs,
-                      },
-                      { type: 'html', content: node.childrenHTML ?? '' },
-                      { type: 'closeTag', tagName: 'iframe', outerNewLine: true },
-                    ];
-                  },
-                  div(node: any) {
-                    return [
-                      { type: 'openTag', tagName: 'div', outerNewLine: true, attributes: node.attrs },
-                      { type: 'html', content: node.childrenHTML ?? '' },
-                      { type: 'closeTag', tagName: 'div', outerNewLine: true },
-                    ];
-                  },
-                },
-                htmlInline: {
-                  big(node: any, { entering }: any) {
-                    return entering
-                      ? { type: 'openTag', tagName: 'big', attributes: node.attrs }
-                      : { type: 'closeTag', tagName: 'big' };
-                  },
-                },
-              }}
             />
           )
         ) : (

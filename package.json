@@ -8,7 +8,9 @@
 		"build": "next build",
 		"start": "next start -p ${PORT:-3000}",
 		"lint": "next lint",
-		"changelog": "standard-version --skip.tag"
+		"changelog": "standard-version --skip.tag",
+		"test:offline": "node --test tests/*.test.cjs",
+		"test:browser": "node tests/storefront-browser.cjs"
 	},
 	"dependencies": {
 		"@apollo/client": "^3.5.10",
@@ -93,6 +95,7 @@
 		"babel-plugin-styled-components": "^2.0.6",
 		"eslint": "8.9.0",
 		"eslint-config-next": "12.1.0",
+		"playwright-core": "1.64.1",
 		"prettier": "2.7.1",
 		"standard-version": "^9.5.0",
 		"typescript": "5.4.5"

@@ -1,0 +1,32 @@
+name: Frontend CI
+on:
+  pull_request:
+    branches: [develop]
+  push:
+    branches: [develop]
+permissions:
+  contents: read
+concurrency:
+  group: frontend-ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      NEXT_PUBLIC_API_URL: http://127.0.0.1:3999
+      NEXT_PUBLIC_API_GRAPHQL_URL: http://127.0.0.1:3999/graphql
+      NEXT_PUBLIC_API_WS: ws://127.0.0.1:3999/ws
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit
+      - run: npm run test:offline
+      - run: npx tsc --noEmit --incremental false
+      - run: npm run build
+      - name: Mock-only storefront browser regression
+        run: CHROME_PATH="$(command -v google-chrome || command -v chromium)" npm run test:browser

@@ -107,7 +107,7 @@ const AdminNotice: React.FC = () => {
 
     const notifyMember = async (input: CreateNotificationInput) => {
       try {
-        await createNotification({ variables: { input } });
+        await createNotification({ variables: { input }, context: { silentErrors: true } });
       } catch (_e) {}
     };
 
