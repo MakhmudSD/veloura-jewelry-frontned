@@ -21,7 +21,7 @@ const product = {
   productSize: 10, productStock: 2, productViews: 0, productLikes: 0,
   productComments: 0, productRank: 0, productDesc: 'Synthetic product for QA',
   productWeightUnit: 1, productBarter: false, productLimited: false,
-  productImages: ['/img/banner/header1.svg'], authorId: '000000000000000000000002',
+  productImages: ['/img/products/fixture.svg'], authorId: '000000000000000000000002',
   memberId: '000000000000000000000002', soldAt: null, deletedAt: null,
   createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z',
   memberData: null, meLiked: [],
@@ -46,6 +46,7 @@ async function main() {
         const req = route.request(), url = new URL(req.url());
         if (url.hostname !== '127.0.0.1') { external++; return route.abort(); }
         if (url.port === '3999') {
+          if (url.pathname === '/img/products/fixture.svg') return route.fulfill({ status: 200, contentType:'image/svg+xml', body:'<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10" fill="gold"/></svg>' });
           if (url.pathname !== '/graphql') return route.fulfill({ status: 404 });
           if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'POST, OPTIONS' } });
           calls++;
@@ -86,6 +87,11 @@ async function main() {
     await page.getByRole('button', { name: 'Try again' }).first().click();
     await page.getByText('Synthetic ring', { exact: true }).first().waitFor({ timeout: 20000 });
     assert.equal(calls, 2, 'one failed query plus one explicitly requested retry');
+    const productImage = page.locator('img[alt="Synthetic ring"]').first();
+    await productImage.waitFor();
+    assert.equal(await productImage.getAttribute('src'), api + '/img/products/fixture.svg');
+    await productImage.evaluate(img => img.decode());
+    assert.ok(await productImage.evaluate(img => img.naturalWidth > 0));
     console.log('PASS malformed deep link, error state, one retry restores products');
     await page.getByRole('button', { name: 'Open chat' }).first().click();
     await page.getByPlaceholder('Type message').fill('ring sizing');

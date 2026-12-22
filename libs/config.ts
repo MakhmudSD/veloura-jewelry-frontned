@@ -69,12 +69,17 @@ export const calculateStars = (comments: number, likes: number, views: number) =
 /** Resolve an image path from the DB — replaces any localhost origin with the
  *  production API URL so dev-uploaded images render correctly in production. */
 export const resolveImageUrl = (path: string | undefined | null, fallback = ''): string => {
-  if (!path) return fallback;
+  const value = path?.trim();
+  if (!value || value.startsWith('//') || value.includes('\\')) return fallback;
   const base = REACT_APP_API_URL.replace(/\/+$/, '');
-  if (path.startsWith('http')) {
+  if (/^https?:\/\//i.test(value)) {
     // Replace any localhost:<port> origin with the real API origin
-    return path.replace(/https?:\/\/localhost:\d+/, base);
+    return value.replace(/^https?:\/\/localhost:\d+(?=\/|$)/i, base);
   }
-  if (path.startsWith('/')) return path;
-  return `${base}/${path}`;
+  // Catalog records use backend-hosted /img/products/... and /uploads/...;
+  // static storefront fallbacks such as /img/banner/... must remain local.
+  if (/^\/(?:img\/products|uploads)\//.test(value)) return `${base}${value}`;
+  if (value.startsWith('/')) return value;
+  if (/^[a-z][a-z0-9+.-]*:/i.test(value)) return fallback;
+  return `${base}/${value}`;
 };

@@ -133,3 +133,15 @@ test('only known explicit pre-write checkout errors permit manual retry', () => 
   assert.equal(isConfirmedOrderRejection({ graphQLErrors:[rejection,{extensions:{code:'INTERNAL_SERVER_ERROR'}}] }), false);
   assert.equal(isConfirmedOrderRejection(new Error('unknown result')), false);
 });
+
+test('catalog image URLs preserve backend media and local fallback, reject unsafe protocols', () => {
+  const { resolveImageUrl, REACT_APP_API_URL } = require('../libs/config.ts');
+  const base = REACT_APP_API_URL.replace(/\/+$/, '');
+  assert.equal(resolveImageUrl('/img/products/fixture.jpeg'), base + '/img/products/fixture.jpeg');
+  assert.equal(resolveImageUrl('/uploads/product/fixture.jpeg'), base + '/uploads/product/fixture.jpeg');
+  assert.equal(resolveImageUrl('uploads/product/fixture.jpeg'), base + '/uploads/product/fixture.jpeg');
+  assert.equal(resolveImageUrl('/img/banner/header1.svg'), '/img/banner/header1.svg');
+  assert.equal(resolveImageUrl('https://localhost:3004/uploads/fixture.jpeg'), base + '/uploads/fixture.jpeg');
+  assert.equal(resolveImageUrl('//example.invalid/fixture.jpeg', '/fallback'), '/fallback');
+  assert.equal(resolveImageUrl('javascript:alert(1)', '/fallback'), '/fallback');
+});
