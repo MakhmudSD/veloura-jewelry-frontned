@@ -46,9 +46,11 @@ async function main() {
         const req = route.request(), url = new URL(req.url());
         if (url.hostname !== '127.0.0.1') { external++; return route.abort(); }
         if (url.port === '3999') {
+          if (url.pathname !== '/graphql') return route.fulfill({ status: 404 });
           if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'POST, OPTIONS' } });
           calls++;
-          assert.equal(req.headers()['apollo-require-preflight'], 'true', 'CSRF preflight header');
+          assert.equal(req.method(), 'POST', 'GraphQL transport uses POST');
+          assert.equal((await req.allHeaders())['apollo-require-preflight'], 'true', 'GraphQL CSRF preflight header');
           const body = req.postDataJSON();
           if (/^\s*mutation\b/.test(body?.query ?? '')) { writes++; return route.fulfill({ status: 403 }); }
           let data;
@@ -65,7 +67,9 @@ async function main() {
             }], metaCounter: counter } } };
           } else if (body?.operationName === 'GetComments') {
             data = { data: { getComments: { __typename: 'Comments', list: [], metaCounter: [{ total: 0 }] } } };
-          } else data = { data: { getStores: { list: [], metaCounter: [{ total: 0 }] } } };
+          } else if (body?.operationName === 'GetBoardArticles') {
+            data = { data: { getBoardArticles: { __typename: 'BoardArticles', list: [], metaCounter: [{ total: 0 }] } } };
+          } else data = { data: { getStores: { __typename: 'Members', list: [], metaCounter: [{ total: 0 }] } } };
           return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(data) });
         }
         if (url.port !== '3917') { external++; return route.abort(); }
@@ -112,6 +116,9 @@ async function main() {
     await mobilePage.getByText('Synthetic ring', {exact:true}).first().waitFor({timeout:20000});
     await mobilePage.getByRole('button', {name:'Add to cart'}).first().waitFor({timeout:10000});
     console.log('PASS mobile catalog opens product details');
+    await page.goto(app + '/', { waitUntil: 'domcontentloaded' });
+    await page.getByText('Synthetic ring', { exact: true }).first().waitFor({ timeout: 20000 });
+    console.log('PASS homepage loads synthetic catalog on supported framework');
     assert.equal(writes, 0, 'no ordering/auth/mutation calls');
     assert.equal(ai, 0, 'no model requests');
     assert.equal(external, 0, 'no remote browser requests');

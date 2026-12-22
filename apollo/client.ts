@@ -17,7 +17,7 @@ let apolloClient: ApolloClient<NormalizedCacheObject> | undefined;
 
 /* ============================ Auth helpers ============================ */
 function getHeaders(): HeadersInit {
-  const headers: Record<string, string> = { 'Apollo-Require-Preflight': 'true' };
+  const headers: Record<string, string> = {};
   const token = getJwtToken();
   if (token) headers['Authorization'] = `Bearer ${token}`;
   return headers;
@@ -33,6 +33,7 @@ const authLink = new ApolloLink((operation, forward) => {
 
 const httpLink = createUploadLink({
   uri: REACT_APP_API_GRAPHQL_URL,
+  headers: { 'apollo-require-preflight': 'true' },
 }) as unknown as ApolloLink;
 
 const errorLink = onError(({ graphQLErrors, networkError, operation }) => {
