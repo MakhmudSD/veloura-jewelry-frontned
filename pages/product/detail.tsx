@@ -14,7 +14,7 @@ import { Product } from '../../libs/types/product/product';
 import moment from 'moment';
 import { formatterStr, likeTargetProductHandler } from '../../libs/utils';
 import { productWeight, resolveImageUrl, ringSize } from '../../libs/config';
-import { basketItemsVar, userVar } from '../../apollo/store';
+import { basketItemsVar, setBasketItems, userVar } from '../../apollo/store';
 import { CommentInput, CommentsInquiry } from '../../libs/types/comment/comment.input';
 import { Comment } from '../../libs/types/comment/comment';
 import { CommentGroup } from '../../libs/enums/comment.enum';
@@ -37,6 +37,7 @@ import { sweetErrorHandling, sweetMixinErrorAlert } from '../../libs/sweetAlert'
 import { ProductsInquiry } from '../../libs/types/product/product.input';
 import { ProductCategory } from '../../libs/enums/product.enum';
 import { i18n, useTranslation } from 'next-i18next';
+import { availableStock, canAddToCart } from '../../libs/checkout/fulfillment';
 
 export const getStaticProps = async ({ locale }: any) => ({
 	props: {
@@ -264,7 +265,11 @@ const ProductDetail: NextPage = ({ initialComment, initialInput, ...props }: any
 	) => {
 		const currentItems = basketItemsVar();
 		const index = currentItems.findIndex((item) => item.productId === id);
-		const updatedItems = [...currentItems];
+		const updatedItems = currentItems.map(row => ({...row}));
+		if (!product || !canAddToCart(product, index >= 0 ? currentItems[index].itemQuantity : 0, chosenQty) || (index < 0 && currentItems.length >= 50)) {
+			void sweetMixinErrorAlert('Not enough available stock or cart limit reached.');
+			return;
+		}
 
 		if (index > -1) {
 			updatedItems[index].itemQuantity = Math.max(1, (updatedItems[index].itemQuantity || 0) + (chosenQty || 1));
@@ -293,7 +298,7 @@ const ProductDetail: NextPage = ({ initialComment, initialInput, ...props }: any
 			});
 		}
 
-		basketItemsVar(updatedItems);
+		setBasketItems(updatedItems);
 	};
 
 	/** HANDLERS **/
@@ -339,7 +344,8 @@ const ProductDetail: NextPage = ({ initialComment, initialInput, ...props }: any
 			<Typography variant="h5">{product.productTitle}</Typography>
 			<Typography>₩{product.productPrice.toLocaleString()}</Typography>
 			<Typography>{product.productDesc || 'See product details and contact the store for more information.'}</Typography>
-			<Button variant="contained" disabled={!product.productStock} onClick={handleAddClick}>Add to cart</Button>
+			<Typography>Available stock: {availableStock(product)} units (excluding reserved units)</Typography>
+			<Button variant="contained" disabled={availableStock(product)===0} onClick={handleAddClick}>Add to cart</Button>
 			<Button onClick={() => router.push('/checkout')}>View demo checkout</Button>
 			<Button onClick={() => router.push('/product')}>Back to products</Button>
 		</Stack>;
@@ -440,17 +446,17 @@ const ProductDetail: NextPage = ({ initialComment, initialInput, ...props }: any
 
 							<Box className="detail-testimonial">
 								<span>
-									Hurry Up! Only <strong>{product?.productStock || 20} items</strong> left in Stock!
+									Available stock: <strong>{availableStock(product)} units</strong> (excluding reserved units)
 								</span>
 							</Box>
 							<Divider />
 							<Box className="detail-buttons">
 								<Box className="calculate">
-									<div onClick={() => setQuantity((prev) => Math.min(prev + 1, product?.productStock || 20))}>+</div>
+									<div onClick={() => setQuantity((prev) => Math.min(prev + 1, Math.max(1, Math.min(99, availableStock(product)))))}>+</div>
 									<span>{quantity}</span>
-									<div onClick={() => setQuantity((prev) => Math.max(prev - 1, 0))}>-</div>
+									<div onClick={() => setQuantity((prev) => Math.max(prev - 1, 1))}>-</div>
 								</Box>
-								<Button variant="contained" color="success" onClick={handleAddClick}>
+								<Button variant="contained" color="success" disabled={availableStock(product)===0} onClick={handleAddClick}>
 									<span>Add to Cart</span>
 								</Button>
 								<IconButton

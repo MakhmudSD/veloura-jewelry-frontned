@@ -41,7 +41,11 @@ async function main() {
     }
     browser = await chromium.launch({ executablePath: process.env.CHROME_PATH, headless: true });
     let calls = 0, ai = 0, external = 0, writes = 0, fail = true;
-    const routeContext = async (context) => {
+    const mockWrites = [];
+    const checkoutRequests = [];
+    let unauthorizedAdminReads = 0;
+    let fulfillmentState = { _id:'fixture-order', orderStatus:'PAUSE', inventoryState:'NONE', orderTotal:123456, createdAt:'2026-12-01T00:00:00Z', __typename:'Order' };
+    const routeContext = async (context, mode = 'guest') => {
       await context.route('**/*', async (route) => {
         const req = route.request(), url = new URL(req.url());
         if (url.hostname !== '127.0.0.1') { external++; return route.abort(); }
@@ -53,9 +57,26 @@ async function main() {
           assert.equal(req.method(), 'POST', 'GraphQL transport uses POST');
           assert.equal((await req.allHeaders())['apollo-require-preflight'], 'true', 'GraphQL CSRF preflight header');
           const body = req.postDataJSON();
-          if (/^\s*mutation\b/.test(body?.query ?? '')) { writes++; return route.fulfill({ status: 403 }); }
+          if (mode !== 'admin' && ['GetOrdersByAdmin','GetOrderByAdmin'].includes(body?.operationName)) unauthorizedAdminReads++;
           let data;
-          if (body?.operationName === 'GetProducts') {
+          if (body?.operationName === 'CreateOrder' && mode === 'buyer') {
+            checkoutRequests.push(body.variables);
+            mockWrites.push(body.operationName);
+            if (checkoutRequests.length === 1) return route.fulfill({status:503,headers:{'access-control-allow-origin':'*'},body:'synthetic connection failure'});
+            data={data:{createOrder:{...fulfillmentState,orderDelivery:0,orderItems:[{_id:'fixture-line',itemQuantity:1,itemPrice:123456,productId:id,productData:product}]}}};
+          } else if (mode === 'admin' && ['ProcessOrderByAdmin','FinishOrderByAdmin','CancelOrderByAdmin'].includes(body?.operationName)) {
+            mockWrites.push(body.operationName);
+            if(body.operationName==='ProcessOrderByAdmin') fulfillmentState={...fulfillmentState,orderStatus:'PROCESS',inventoryState:'RESERVED'};
+            if(body.operationName==='FinishOrderByAdmin') fulfillmentState={...fulfillmentState,orderStatus:'FINISH',inventoryState:'CONSUMED'};
+            if(body.operationName==='CancelOrderByAdmin') fulfillmentState={...fulfillmentState,orderStatus:'CANCEL',inventoryState:'RELEASED'};
+            const key=body.operationName[0].toLowerCase()+body.operationName.slice(1);
+            data={data:{[key]:fulfillmentState}};
+          } else if (/^\s*mutation\b/.test(body?.query ?? '')) { writes++; return route.fulfill({ status: 403 }); }
+          else if (body?.operationName === 'GetOrdersByAdmin' && mode === 'admin') data={data:{getOrdersByAdmin:[fulfillmentState]}};
+          else if (body?.operationName === 'GetOrderByAdmin' && mode === 'admin') data={data:{getOrderByAdmin:{...fulfillmentState,orderItems:[{_id:'fixture-line',productId:id,itemQuantity:1,itemPrice:123456,productData:product}]}}};
+          else if (body?.operationName === 'GetMyOrders' && mode === 'buyer') data={data:{getMyOrders:[{...fulfillmentState,orderDelivery:0,orderItems:[{_id:'fixture-line',productId:id,itemQuantity:1,itemPrice:123456,productData:product}]}]}};
+          else if (body?.operationName === 'GetNotifications') data={data:{getNotifications:{list:[],metaCounter:[{total:0}]}}};
+          else if (body?.operationName === 'GetProducts') {
             data = fail ? { errors: [{ message: 'fixture backend unavailable' }] }
               : { data: { getProducts: { __typename: 'Products', list: [product], metaCounter: counter } } };
           } else if (body?.operationName === 'GetProduct') {
@@ -132,10 +153,56 @@ async function main() {
     await mobilePage.goto(app + '/cs?tab=contact', {waitUntil:'domcontentloaded'});
     await mobilePage.getByText('Sign in with a customer or store account to send an in-app inquiry.', {exact:false}).waitFor({timeout:10000});
     console.log('PASS footer copy is honest and desktop/mobile guest inquiry never submits');
+    // Fresh synthetic sessions. Every mutation intercepted by the loopback mock, never a provider/production write.
+    const fixtureToken = role => [Buffer.from(JSON.stringify({alg:'HS256',typ:'JWT'})).toString('base64url'), Buffer.from(JSON.stringify({_id:role==='ADMIN'?'fixture-admin':'fixture-buyer',memberType:role,memberStatus:'ACTIVE',memberNick:'Fixture',exp:Math.floor(Date.now()/1000)+3600})).toString('base64url'), 'not-a-real-signature'].join('.');
+    await page.goto(app+'/_admin/orders',{waitUntil:'domcontentloaded'});
+    await page.waitForURL(app+'/',{timeout:15000});
+    assert.equal(unauthorizedAdminReads,0,'signed-out admin route cannot fetch protected orders');
+    const buyer = await browser.newContext();
+    await routeContext(buyer,'buyer');
+    await buyer.addInitScript(({token,cart})=>{localStorage.setItem('accessToken',token);if(!localStorage.getItem('fixture-cart-initialized')){localStorage.setItem('velouraCart',JSON.stringify(cart));localStorage.setItem('fixture-cart-initialized','1');}}, {token:fixtureToken('USER'),cart:[{id,_id:id,productId:id,productTitle:'Synthetic ring',productImages:'/img/banner/header1.svg',productPrice:123456,itemQuantity:1}]});
+    const buyerPage=await buyer.newPage();
+    await buyerPage.goto(app+'/checkout',{waitUntil:'domcontentloaded'});
+    await buyerPage.getByRole('checkbox',{name:'I understand this creates a demo order without charging me.'}).check({timeout:10000});
+    await buyerPage.getByRole('button',{name:'Place demo order (no payment)'}).click();
+    await buyerPage.getByText(/Unable to confirm the saved order request/).waitFor({timeout:10000});
+    assert.equal(checkoutRequests.length,1);
+    await buyerPage.reload({waitUntil:'domcontentloaded'});
+    await buyerPage.getByText(/previous order request was not confirmed/).waitFor({timeout:10000});
+    assert.equal(checkoutRequests.length,1,'reload never sends a mutation');
+    await buyerPage.getByRole('button',{name:'Check My Orders'}).click();
+    await buyerPage.getByText('My Orders',{exact:true}).first().waitFor({timeout:10000});
+    await buyerPage.getByText('Pending request (not reserved)',{exact:true}).waitFor({timeout:10000});
+    await buyerPage.goto(app+'/checkout',{waitUntil:'domcontentloaded'});
+    await buyerPage.getByRole('button',{name:'Retry same saved request'}).click({timeout:10000});
+    await buyerPage.getByText('Demo order recorded',{exact:true}).waitFor({timeout:15000});
+    assert.deepEqual(checkoutRequests[1],checkoutRequests[0],'explicit retry retains exact key and payload');
+    assert.match(checkoutRequests[0].requestId,/^[0-9a-f-]{36}$/);
+    console.log('PASS checkout ambiguity survives reload; explicit retry uses exact request UUID and lines');
+    await buyer.close();
+    const admin=await browser.newContext();
+    await routeContext(admin,'admin');
+    await admin.addInitScript(token=>localStorage.setItem('accessToken',token),fixtureToken('ADMIN'));
+    const adminPage=await admin.newPage();
+    await adminPage.goto(app+'/_admin/orders',{waitUntil:'domcontentloaded'});
+    await adminPage.getByText('Order fulfillment',{exact:true}).waitFor({timeout:10000});
+    await adminPage.getByRole('button',{name:'View order'}).click({timeout:10000});
+    await adminPage.getByRole('button',{name:'Reserve stock and process'}).click({timeout:10000});
+    assert.equal(mockWrites.filter(x=>x==='ProcessOrderByAdmin').length,0,'confirmation before mock mutation');
+    await adminPage.getByRole('button',{name:'Confirm Reserve stock and process'}).click();
+    await adminPage.getByRole('button',{name:'Complete fulfillment'}).waitFor({timeout:10000});
+    await adminPage.getByRole('button',{name:'Complete fulfillment'}).click();
+    await adminPage.getByRole('button',{name:'Confirm Complete fulfillment'}).click();
+    await adminPage.getByText('Order updated: Completed. No payment was made.').waitFor({timeout:10000});
+    assert.equal(mockWrites.filter(x=>x==='ProcessOrderByAdmin').length,1);
+    assert.equal(mockWrites.filter(x=>x==='FinishOrderByAdmin').length,1);
+    console.log('PASS synthetic admin confirmation, reserve and consume workflow');
+    await admin.close();
+    assert.deepEqual(mockWrites,['CreateOrder','CreateOrder','ProcessOrderByAdmin','FinishOrderByAdmin']);
     assert.equal(writes, 0, 'no ordering/auth/mutation calls');
     assert.equal(ai, 0, 'no model requests');
     assert.equal(external, 0, 'no remote browser requests');
-    console.log(`All UI scenarios passed: ${calls} synthetic reads, ${writes} writes, ${ai} AI requests, ${external} remote requests.`);
+    console.log(`All UI scenarios passed: ${calls} mocked GraphQL calls, ${mockWrites.length} intercepted fixture mutations, ${writes} unexpected writes, ${ai} AI requests, ${external} remote requests.`);
     await context.close();
     await mobile.close();
   } finally {

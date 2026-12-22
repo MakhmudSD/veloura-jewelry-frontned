@@ -134,7 +134,7 @@ const MyPage: NextPage = () => {
 	};
 
 	if (device === 'mobile') {
-		return <div>MY PAGE</div>;
+		return category === 'myOrders' ? <MyOrders /> : <div>MY PAGE</div>;
 	} else {
 		return (
 			<div id="my-page" style={{ position: 'relative' }}>

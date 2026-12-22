@@ -3,7 +3,7 @@ on:
   pull_request:
     branches: [develop]
   push:
-    branches: [dot/veloura-live-hotfix-20261222, dot/veloura-next16-20261222]
+    branches: [dot/veloura-live-hotfix-20261222, dot/veloura-next16-20261222, dot/veloura-inventory-ui-20261222]
 permissions:
   contents: read
 concurrency:

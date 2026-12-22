@@ -1,3 +1,4 @@
+import { canAddToCart } from '../../checkout/fulfillment';
 import React, { useState } from 'react';
 import { Stack, Box, Typography, IconButton } from '@mui/material';
 import FavoriteIcon from '@mui/icons-material/Favorite';
@@ -5,7 +6,7 @@ import FavoriteBorderIcon from '@mui/icons-material/FavoriteBorder';
 import RemoveRedEyeIcon from '@mui/icons-material/RemoveRedEye';
 import { resolveImageUrl } from '../../config';
 import { useReactiveVar } from '@apollo/client';
-import { basketItemsVar, userVar } from '../../../apollo/store';
+import { basketItemsVar, setBasketItems, userVar } from '../../../apollo/store';
 import { Product } from '../../types/product/product';
 import router from 'next/router';
 import useDeviceDetect from '../../hooks/useDeviceDetect';
@@ -45,7 +46,8 @@ const TrendProductCard = (props: TrendProductCardProps) => {
 	const handleAdd = (id: string, title: string, image: string, price: number) => {
 		const current = basketItemsVar();
 		const idx = current.findIndex((item) => item.productId === id);
-		const next = [...current];
+    if (!canAddToCart(product, idx >= 0 ? current[idx].itemQuantity : 0, 1) || (idx < 0 && current.length >= 50)) { void sweetMixinErrorAlert('Not enough available stock or cart limit reached.'); return; }
+		const next = current.map(row => ({...row}));
 
 		if (idx > -1) {
 			next[idx].itemQuantity += 1;
@@ -62,7 +64,7 @@ const TrendProductCard = (props: TrendProductCardProps) => {
 				weight: null,
 			});
 		}
-		basketItemsVar(next);
+		setBasketItems(next);
 	};
 
 	const handleLikeClick = (e: React.MouseEvent, productId: string) => {

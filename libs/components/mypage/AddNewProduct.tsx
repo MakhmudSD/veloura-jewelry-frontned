@@ -153,7 +153,7 @@ const AddNewProduct = ({ initialValues, ...props }: any) => {
     const locOk = !!insertProductData.productLocation && Object.values(ProductLocation).includes(insertProductData.productLocation as ProductLocation);
     const materialOk = !!insertProductData.productMaterial && Object.values(ProductMaterial).includes(insertProductData.productMaterial as ProductMaterial);
     const genderOk = !!insertProductData.productGender && Object.values(ProductGender).includes(insertProductData.productGender as ProductGender);
-    const stockOk = Number.isFinite(insertProductData.productStock ?? 0) && (insertProductData.productStock ?? 0) >= 0;
+    const stockOk = Number.isSafeInteger(insertProductData.productStock ?? 0) && (insertProductData.productStock ?? 0) >= 0;
     const imgsOk = (insertProductData.productImages?.length ?? 0) > 0;
 
     return !(titleOk && priceOk && catOk && locOk && materialOk && genderOk && stockOk && imgsOk);
@@ -258,6 +258,11 @@ const AddNewProduct = ({ initialValues, ...props }: any) => {
               />
             </Stack>
 
+            <Stack className="config-column">
+              <Typography className="title">Available stock (excluding reserved units)</Typography>
+              <input type="number" min={0} step={1} className="description-input" value={insertProductData.productStock ?? 0}
+                onChange={({target:{value}}) => setInsertProductData(prev => ({...prev, productStock: value === '' ? undefined : Number(value)}))} />
+            </Stack>
             <Stack className="config-row">
             <Stack className="price-year-after-price">
   <Typography className="title">Price (KRW)</Typography>

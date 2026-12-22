@@ -1,10 +1,11 @@
+import { canAddToCart } from '../../checkout/fulfillment';
 import React, { useEffect, useState } from 'react';
 import { Box, IconButton, Rating, Typography } from '@mui/material';
 import FavoriteIcon from '@mui/icons-material/Favorite';
 import FavoriteBorderIcon from '@mui/icons-material/FavoriteBorder';
 import RemoveRedEyeIcon from '@mui/icons-material/RemoveRedEye';
 import { useReactiveVar } from '@apollo/client';
-import { basketItemsVar, userVar } from '../../../apollo/store';
+import { basketItemsVar, setBasketItems, userVar } from '../../../apollo/store';
 import { useRouter } from 'next/router';
 import { Product } from '../../types/product/product';
 import { resolveImageUrl, topProductRank } from '../../config';
@@ -69,7 +70,8 @@ const ProductBigCard = ({
   ) => {
     const currentItems = basketItemsVar();
     const index = currentItems.findIndex((item) => item.productId === id);
-    const updatedItems = [...currentItems];
+    if (!canAddToCart(product, index >= 0 ? currentItems[index].itemQuantity : 0, 1) || (index < 0 && currentItems.length >= 50)) { void sweetMixinErrorAlert('Not enough available stock or cart limit reached.'); return; }
+    const updatedItems = currentItems.map(row => ({...row}));
   
     if (index > -1) {
       updatedItems[index].itemQuantity += 1;
@@ -87,7 +89,7 @@ const ProductBigCard = ({
       });
     }
   
-    basketItemsVar(updatedItems);
+    setBasketItems(updatedItems);
   };
   
 
