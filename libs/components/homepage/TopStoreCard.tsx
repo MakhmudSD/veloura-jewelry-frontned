@@ -1,3 +1,4 @@
+import { resolvePublicMedia, publicMediaAlt, publicMediaError } from '../../config';
 import React, { useState } from 'react';
 import { useRouter } from 'next/router';
 import { Box, IconButton, Stack, Typography } from '@mui/material';
@@ -28,9 +29,7 @@ const TopStoreCard = (props: TopStoreProps) => {
 	const [glow, setGlow] = useState(false);
 	const { t } = useTranslation('common');
 
-	const storeImage = store?.memberImage
-		? `${process.env.REACT_APP_API_URL}/${store?.memberImage}`
-		: '/img/profile/defaultStore.jpg';
+	const storeImage = resolvePublicMedia(store?.memberImage, 'member');
 
 	/** HANDLERS **/
 	const pushDetailHandler = async (storeId: string) => {
@@ -50,7 +49,7 @@ const TopStoreCard = (props: TopStoreProps) => {
 		return (
 			<Stack className="top-store-card mobile" onClick={() => pushDetailHandler(store._id)}>
 				<Box className="mobile-image-box">
-					<img src={storeImage} alt={store.memberNick} />
+					<img src={storeImage} alt={publicMediaAlt(store.memberNick, store.memberImage, "member")} onError={e => publicMediaError(e, store.memberNick)} />
 					<Box className="mobile-like">
 						<IconButton
 							size="small"
@@ -100,7 +99,7 @@ const TopStoreCard = (props: TopStoreProps) => {
 		return (
 			<Stack className="top-store-card">
 				<Stack className="store-image-container">
-					<img src={storeImage} alt={store.memberNick} />
+					<img src={storeImage} alt={publicMediaAlt(store.memberNick, store.memberImage, "member")} onError={e => publicMediaError(e, store.memberNick)} />
 				</Stack>
 
 				<Stack className="top-store-card-down">

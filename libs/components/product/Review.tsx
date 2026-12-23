@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Stack, Typography, Button, TextField } from '@mui/material';
 import Moment from 'react-moment';
-import { REACT_APP_API_URL } from '../../config';
+import { resolvePublicMedia, publicMediaError } from '../../config';
 import { Comment } from '../../types/comment/comment';
 
 interface ReviewProps {
@@ -24,11 +24,8 @@ const Review: React.FC<ReviewProps> = ({
     <Stack className="review-config">
       <Stack direction="row" spacing={1} className="parent-comment">
         <img
-          src={
-            comment.memberData?.memberImage
-              ? `${REACT_APP_API_URL}/${comment.memberData.memberImage}`
-              : '/img/profile/defaultUser.svg'
-          }
+          src={resolvePublicMedia(comment.memberData?.memberImage, 'member')}
+          onError={e=>publicMediaError(e)}
           alt=""
           className="img-box small"
         />

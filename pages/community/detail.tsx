@@ -34,7 +34,7 @@ import {
 	sweetMixinSuccessAlert,
 	sweetTopSmallSuccessAlert,
 } from '../../libs/sweetAlert';
-import { Messages } from '../../libs/config';
+import { Messages, resolvePublicMedia, publicMediaError, PUBLIC_MEDIA_PLACEHOLDER } from '../../libs/config';
 
 const ToastViewerComponent = dynamic(() => import('../../libs/components/community/TViewer'), { ssr: false });
 
@@ -61,7 +61,7 @@ const CommunityDetail: NextPage = ({ initialInput, ...props }: T) => {
 	const [searchFilter, setSearchFilter] = useState<CommentsInquiry>({
 		...initialInput,
 	});
-	const [memberImage, setMemberImage] = useState<string>('/img/community/articleImg.png');
+	const [memberImage, setMemberImage] = useState<string>(PUBLIC_MEDIA_PLACEHOLDER);
 	const [anchorEl, setAnchorEl] = useState<any | null>(null);
 	const open = Boolean(anchorEl);
 	const id = open ? 'simple-popover' : undefined;
@@ -90,9 +90,7 @@ const CommunityDetail: NextPage = ({ initialInput, ...props }: T) => {
 		notifyOnNetworkStatusChange: true,
 		onCompleted: (data: T) => {
 			setBoardArticle(data?.getBoardArticle);
-			if (data?.getBoardArticle?.memberData?.memberImage) {
-				setMemberImage(`${process.env.REACT_APP_API_URL}/${data.getBoardArticle.memberData.memberImage}`);
-			}
+			setMemberImage(resolvePublicMedia(data?.getBoardArticle?.memberData?.memberImage, 'member'));
 		},
 	});
 
@@ -200,8 +198,7 @@ const CommunityDetail: NextPage = ({ initialInput, ...props }: T) => {
 		}
 	};
 	const getCommentMemberImage = (imageUrl: string | undefined) => {
-		if (imageUrl) return `${process.env.REACT_APP_API_URL}/${imageUrl}`;
-		else return '/img/community/articleImg.png';
+		return resolvePublicMedia(imageUrl, 'member');
 	};
 
 	const goMemberPage = (id: any) => {
@@ -318,6 +315,7 @@ const CommunityDetail: NextPage = ({ initialInput, ...props }: T) => {
 											<Stack className="member-info">
 												<img
 													src={memberImage}
+							onError={e => publicMediaError(e)}
 													alt=""
 													className="member-img"
 													onClick={() => goMemberPage(boardArticle?.memberData?._id)}
@@ -414,7 +412,7 @@ const CommunityDetail: NextPage = ({ initialInput, ...props }: T) => {
 														className="name-date"
 														onClick={() => goMemberPage(commentData?.memberData?._id as string)}
 													>
-														<img src={getCommentMemberImage(commentData?.memberData?.memberImage)} alt="" />
+														<img src={getCommentMemberImage(commentData?.memberData?.memberImage)} onError={e=>publicMediaError(e)} alt="" />
 														<Stack className="name-date-column">
 															<Typography className="name">{commentData?.memberData?.memberNick}</Typography>
 															<Typography className="date">

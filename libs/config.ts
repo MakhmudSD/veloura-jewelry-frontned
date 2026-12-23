@@ -64,7 +64,8 @@ export const Messages = {
 export const topProductRank = 2
 
 
-/** Resolve an image path from the DB — replaces any localhost origin with the
+/** @deprecated Legacy compatibility only; use resolvePublicMedia/resolveProductPhoto for visitor content.
+ * Resolve an image path from the DB — replaces any localhost origin with the
  *  production API URL so dev-uploaded images render correctly in production. */
 export const resolveImageUrl = (path: string | undefined | null, fallback = ''): string => {
   const value = path?.trim();
@@ -83,19 +84,39 @@ export const resolveImageUrl = (path: string | undefined | null, fallback = ''):
 };
 
 export const PRODUCT_PHOTO_PLACEHOLDER = '/img/product-photo-unavailable.svg';
+export const PUBLIC_MEDIA_PLACEHOLDER = '/img/media-unavailable.svg';
+export type PublicUploadKind = 'member' | 'article' | 'product';
+
+/** Public data may reference only actual upload paths on the configured API.
+ * Match the backend UUIDv4 filenames, upload targets/extensions, never concatenate arbitrary URLs.
+ * Validate the raw path before URL parsing can normalize traversal or separators. */
+export function resolvePublicUpload(path?: string | null, kind?: PublicUploadKind): string | null {
+  if (typeof path !== 'string') return null;
+  const value = path.trim();
+  if (!value || /[\s%?#\\]/.test(value) || value.startsWith('//')) return null;
+  try {
+    if (!/^https?:\/\//i.test(REACT_APP_API_URL)) return null;
+    const api = new URL(REACT_APP_API_URL);
+    if (!['http:', 'https:'].includes(api.protocol) || api.username || api.password || api.search || api.hash || api.pathname !== '/') return null;
+    const absolute = /^https?:\/\//i.test(value);
+    const rawPath = absolute
+      ? (value.startsWith(api.origin + '/') ? value.slice(api.origin.length) : '')
+      : '/' + value.replace(/^\//, '');
+    const match = /^\/uploads\/(member|article|product)\/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.(?:png|jpe?g|webp)$/i.exec(rawPath);
+    if (!match || !['member', 'article', 'product'].includes(match[1]) || (kind && match[1] !== kind) || rawPath.includes('..')) return null;
+    return api.origin + rawPath;
+  } catch { return null; }
+}
+
+/** Neutral local placeholder for missing, malformed, unknown, or external public media. */
+export function resolvePublicMedia(path?: string | null, kind?: PublicUploadKind): string {
+  return resolvePublicUpload(path, kind) ?? PUBLIC_MEDIA_PLACEHOLDER;
+}
 
 /** Legacy seed chooses random mixed-brand files. No evidence maps them to listings.
- * Preserve seller-submitted uploads; never use a banner or arbitrary origin as a product photo. */
+ * Only genuine backend product uploads may serve as listing photos. */
 export function resolveProductPhoto(path?: string | null): string {
-  const value = path?.trim() || '';
-  if (value === PRODUCT_PHOTO_PLACEHOLDER) return value;
-  const resolved = resolveImageUrl(value);
-  try {
-    const url = new URL(resolved);
-    const api = new URL(REACT_APP_API_URL);
-    if (!url.username && !url.password && url.origin === api.origin && /^\/uploads\//.test(url.pathname)) return url.href;
-  } catch {}
-  return PRODUCT_PHOTO_PLACEHOLDER;
+  return resolvePublicUpload(path, 'product') ?? PRODUCT_PHOTO_PLACEHOLDER;
 }
 
 export function productPhotoAlt(title: string, path?: string | null): string {
@@ -104,9 +125,24 @@ export function productPhotoAlt(title: string, path?: string | null): string {
     : title + ' (listing photo)';
 }
 
-export function productPhotoError(event: { currentTarget: EventTarget }, title: string): void {
+export function publicMediaAlt(label: string, path?: string | null, kind?: PublicUploadKind): string {
+  return resolvePublicMedia(path, kind) === PUBLIC_MEDIA_PLACEHOLDER
+    ? 'Image not available for ' + label
+    : label + ' (uploaded image)';
+}
+
+function applyImageFallback(event: { currentTarget: EventTarget }, fallback: string, alt?: string): void {
   const img = event.currentTarget as HTMLImageElement;
-  if (img.getAttribute('src') === PRODUCT_PHOTO_PLACEHOLDER) return;
-  img.src = PRODUCT_PHOTO_PLACEHOLDER;
-  img.alt = 'Photo not available for ' + title;
+  if (img.getAttribute('src') === fallback) return;
+  img.removeAttribute?.('srcset');
+  img.src = fallback;
+  if (alt !== undefined) img.alt = alt;
+}
+
+export function publicMediaError(event: { currentTarget: EventTarget }, label?: string): void {
+  applyImageFallback(event, PUBLIC_MEDIA_PLACEHOLDER, label ? 'Image not available for ' + label : undefined);
+}
+
+export function productPhotoError(event: { currentTarget: EventTarget }, title: string): void {
+  applyImageFallback(event, PRODUCT_PHOTO_PLACEHOLDER, 'Photo not available for ' + title);
 }

@@ -1,3 +1,4 @@
+import { resolvePublicMedia, publicMediaAlt, publicMediaError } from '../../config';
 import React, { useMemo } from 'react';
 import Link from 'next/link';
 import useDeviceDetect from '../../hooks/useDeviceDetect';
@@ -32,9 +33,7 @@ const CommunityCard = (props: CommunityCardProps) => {
   const { vertical, article, index, recentlyVisited } = props;
   const device = useDeviceDetect();
 
-  const articleImage = article?.articleImage
-    ? `${process.env.REACT_APP_API_URL}/${article.articleImage}`
-    : '/img/event.svg';
+  const articleImage = resolvePublicMedia(article?.articleImage, 'article');
 
   const titleText = article?.articleTitle ?? '';
   const excerpt = useMemo(
@@ -57,8 +56,9 @@ const CommunityCard = (props: CommunityCardProps) => {
         <Box
           component="div"
           className="community-img"
-          style={{ backgroundImage: `url(${articleImage})` }}
+          sx={{position:"relative",overflow:"hidden"}}
         >
+          <Box component="img" src={articleImage} alt={publicMediaAlt(titleText, article?.articleImage, "article")} onError={e=>publicMediaError(e,titleText)} sx={{width:"100%", height:"100%",objectFit:"cover",display:"block"}} />
           <Typography variant="body2" className="badge">
             {t(article?.articleCategory)}
           </Typography>

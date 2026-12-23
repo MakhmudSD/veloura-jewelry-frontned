@@ -1,3 +1,4 @@
+import { resolvePublicMedia, publicMediaAlt, publicMediaError } from '../../config';
 import React, { useState } from 'react';
 import useDeviceDetect from '../../hooks/useDeviceDetect';
 import { Stack, Box, Typography } from '@mui/material';
@@ -30,9 +31,7 @@ const StoreCard = (props: StoreCardProps) => {
 	const [liked, setLiked] = useState(store?.meLiked?.[0]?.myFavorite || false);
 	const [glow, setGlow] = useState(false);
 
-	const imagePath: string = store?.memberImage
-		? `${process.env.REACT_APP_API_URL}/${store?.memberImage}`
-		: '/img/profile/defaultStore.jpg';
+	const imagePath = resolvePublicMedia(store?.memberImage, 'member');
 
 	const handleLikeClick = (e: React.MouseEvent, productId: string) => {
 		e.preventDefault();
@@ -49,7 +48,7 @@ const StoreCard = (props: StoreCardProps) => {
 		return (
 			<Stack className="top-store-card">
 				<Stack className="store-image-container">
-					<img src={imagePath} alt={store.memberNick} />
+					<img src={imagePath} alt={publicMediaAlt(store.memberNick, store.memberImage, "member")} onError={e => publicMediaError(e, store.memberNick)} />
 				</Stack>
 
 				<Stack className="top-store-card-down">

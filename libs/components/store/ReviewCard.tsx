@@ -3,7 +3,7 @@ import useDeviceDetect from '../../hooks/useDeviceDetect';
 import { Stack, Box, Typography } from '@mui/material';
 import { Comment } from '../../types/comment/comment';
 import Moment from 'react-moment';
-import { REACT_APP_API_URL } from '../../config';
+import { resolvePublicMedia, publicMediaError } from '../../config';
 
 interface ReviewCardProps {
 	fromMyPage?: string;
@@ -12,9 +12,7 @@ interface ReviewCardProps {
 const ReviewCard = (props: ReviewCardProps) => {
 	const { fromMyPage, comment } = props;
 	const device = useDeviceDetect();
-	const imagePath: string = comment?.memberData?.memberImage
-		? `${REACT_APP_API_URL}/${comment?.memberData?.memberImage}`
-		: '/img/profile/defaultUser.svg';
+	const imagePath = resolvePublicMedia(comment?.memberData?.memberImage, 'member');
 
 	if (device === 'mobile') {
 		return <div>REVIEW CARD</div>;
@@ -23,7 +21,7 @@ const ReviewCard = (props: ReviewCardProps) => {
 			<Box component={'div'} className={'review-card'}>
 				<div className={'info'}>
 					<div className={'left'}>
-						<img src={imagePath} alt="" />
+						<img src={imagePath} onError={e=>publicMediaError(e)} alt="" />
 						<div>
 							<strong>{comment.memberData?.memberNick}</strong>
 							<span>
