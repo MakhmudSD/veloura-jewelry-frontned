@@ -28,15 +28,20 @@ const product = {
 };
 const storeFixture = {
   __typename:'Member',_id:'000000000000000000000002',memberType:'STORE',memberStatus:'ACTIVE',memberAuthType:'EMAIL',
-  memberNick:'Synthetic populated store',memberFullName:'PRIVATE_FIXTURE_FULLNAME',memberImage:null,
+  memberNick:'Synthetic populated store',memberFullName:'PRIVATE_FIXTURE_FULLNAME',memberImage:'https://external.invalid/portrait.png',
   memberDesc:'Synthetic shop for QA',memberProducts:1,memberArticles:0,memberFollowers:0,memberFollowings:0,
   memberPoints:0,memberLikes:0,memberViews:0,memberComments:0,memberRank:0,memberWarnings:0,memberBlocks:0,
   deletedAt:null,createdAt:'2026-12-01T00:00:00Z',updatedAt:'2026-12-01T00:00:00Z',meLiked:[],meFollowed:[],
   memberPhone:'PRIVATE_FIXTURE_CONTACT',memberAddress:'PRIVATE_FIXTURE_ADDRESS',
 };
-const emptyStoreFixture={...storeFixture,_id:'000000000000000000000003',memberNick:'Synthetic empty store',memberFullName:'Synthetic empty store',memberProducts:0};
-const relatedProduct={...product,_id:'000000000000000000000004',productTitle:'Synthetic related necklace',productCategory:'NECKLACE'};
+const emptyStoreFixture={...storeFixture,_id:'000000000000000000000003',memberNick:'Synthetic empty store',memberFullName:'Synthetic empty store',memberProducts:0,memberImage:'/uploads/member/fixture-avatar.png'};
+const relatedProduct={...product,_id:'000000000000000000000004',productTitle:'Synthetic related necklace',productCategory:'NECKLACE',productImages:['/uploads/product/fixture-product.png']};
 const counter = [{ __typename: 'TotalCounter', total: 1 }];
+const legacyArticle={__typename:'BoardArticle',_id:'fixture-article-legacy',articleCategory:'FREE',articleStatus:'ACTIVE',articleTitle:'Synthetic legacy article',articleContent:'<p>Synthetic article fixture body</p><img src="https://external.invalid/tracker.png" srcset="https://external.invalid/alternate.png 2x" style="background:url(https://external.invalid/background.png)"><img src="/uploads/article/fixture-article.png">',articleImage:'/img/products/cartier-demo.jpg',articleViews:0,articleLikes:0,articleComments:0,memberId:storeFixture._id,memberData:storeFixture,createdAt:'2026-12-01T00:00:00Z',updatedAt:'2026-12-01T00:00:00Z',meLiked:[]};
+const validArticle={...legacyArticle,_id:'fixture-article-valid',articleTitle:'Synthetic valid article',articleImage:'/uploads/article/fixture-article.png',articleContent:'Synthetic markdown fixture\n\n![Remote image](https://external.invalid/markdown.png)\n\n![Uploaded image](/uploads/article/fixture-article.png)'};
+const missingArticle={...legacyArticle,_id:'fixture-article-missing',articleTitle:'Synthetic missing article',articleImage:'/uploads/article/fixture-missing.png'};
+const tinyPng=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGO4dXjSfwAH2QMvAxjsIQAAAABJRU5ErkJggg==','base64');
+
 
 async function main() {
   if (!process.env.CHROME_PATH) throw new Error('Set CHROME_PATH to the already-installed Chrome executable');
@@ -60,13 +65,18 @@ async function main() {
     let switchFinished = false;
     const fixtureToken = (role, memberId = role==='ADMIN'?'fixture-admin':'fixture-buyer', claims={}) => [Buffer.from(JSON.stringify({alg:'HS256',typ:'JWT'})).toString('base64url'), Buffer.from(JSON.stringify({_id:memberId,memberType:role,memberStatus:'ACTIVE',memberNick:memberId,exp:Math.floor(Date.now()/1000)+3600,...claims})).toString('base64url'), 'not-a-real-signature'].join('.');
     let unauthorizedAdminReads = 0;
+    const publicImage404s=[], malformedImageRequests=[]; let missingUploadRequests=0;
     let delayStoreList=false;
     let fulfillmentState = { _id:'fixture-order', orderStatus:'PAUSE', inventoryState:'NONE', orderTotal:123456, createdAt:'2026-12-01T00:00:00Z', __typename:'Order' };
     const routeContext = async (context, mode = 'guest') => {
+      if(mode==='guest') context.on('response',res=>{if(res.request().resourceType()==='image'&&res.status()===404)publicImage404s.push(new URL(res.url()).pathname);});
       await context.route('**/*', async (route) => {
         const req = route.request(), url = new URL(req.url());
+        if(mode==='guest' && req.resourceType()==='image' && (/undefined\/|https?:\/|\/img\/products\//.test(url.pathname))) malformedImageRequests.push(url.pathname);
         if (url.hostname !== '127.0.0.1') { external++; return route.abort(); }
         if (url.port === '3999') {
+          if(['/uploads/member/fixture-avatar.png','/uploads/article/fixture-article.png','/uploads/product/fixture-product.png'].includes(url.pathname)) return route.fulfill({status:200,contentType:'image/png',body:tinyPng});
+          if(url.pathname==='/uploads/article/fixture-missing.png'){missingUploadRequests++;return route.fulfill({status:404});}
           if (url.pathname === '/img/products/fixture.svg') return route.fulfill({ status: 200, contentType:'image/svg+xml', body:'<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10" fill="gold"/></svg>' });
           if (url.pathname !== '/graphql') return route.fulfill({ status: 404 });
           if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'POST, OPTIONS' } });
@@ -126,7 +136,7 @@ async function main() {
           } else if (body?.operationName === 'GetNotices') {
             data = { data: { getNotices: { __typename: 'Notices', list: [{
               __typename: 'Notice', _id: id, noticeStatus: 'ACTIVE', noticeTitle: 'Synthetic notice',
-              noticeContent: '<p>Safe notice fixture</p><img src=x onerror="window.__qaUnexpected=1"><iframe src="https://fixture.invalid/"></iframe><script>window.__qaUnexpected=1</script>',
+              noticeContent: '<p>Safe notice fixture</p><img src=x onerror="window.__qaUnexpected=1"><img src="https://external.invalid/pixel.png" srcset="https://external.invalid/alternate.png 2x" style="background:url(https://external.invalid/background.png)"><iframe src="https://fixture.invalid/"></iframe><script>window.__qaUnexpected=1</script>',
               memberId: id, createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z'
             }], metaCounter: counter } } };
           } else if (body?.operationName === 'GetAllFaqs') {
@@ -137,8 +147,9 @@ async function main() {
           } else if (body?.operationName === 'GetComments') {
             data = { data: { getComments: { __typename: 'Comments', list: [], metaCounter: [{ total: 0 }] } } };
           } else if (body?.operationName === 'GetBoardArticles') {
-            data = { data: { getBoardArticles: { __typename: 'BoardArticles', list: [], metaCounter: [{ total: 0 }] } } };
-          } else if (body?.operationName === 'GetMember') data={data:{getMember:storeFixture}};
+            data = { data: { getBoardArticles: { __typename: 'BoardArticles', list: [legacyArticle,validArticle,missingArticle], metaCounter: [{ total: 3 }] } } };
+          } else if (body?.operationName === 'GetBoardArticle') data={data:{getBoardArticle:body.variables?.input===validArticle._id?validArticle:legacyArticle}};
+          else if (body?.operationName === 'GetMember') data={data:{getMember:storeFixture}};
           else data = { data: { getStores: { __typename: 'Members', list: [storeFixture,emptyStoreFixture], metaCounter: [{ total: 2 }] } } };
           return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(data) });
         }
@@ -190,7 +201,9 @@ async function main() {
     await page.getByText('Synthetic notice', { exact: true }).click({ timeout: 20000 });
     await page.getByText('Safe notice fixture', { exact: true }).waitFor({ timeout: 10000 });
     const notice = page.locator('.notice-content-html');
-    assert.equal(await notice.locator('script, iframe, [onerror]').count(), 0);
+    assert.equal(await notice.locator('script, iframe, [onerror], img[srcset], img[style]').count(), 0);
+    assert.equal(await notice.locator('img[src="/img/media-unavailable.svg"]').count(),2);
+    await notice.locator('img').first().evaluate(img=>img.decode());
     console.log('PASS stored notice HTML is sanitized before display');
     const mobile = await browser.newContext({ viewport: { width: 390, height: 844 }, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/537.36 Mobile' });
     await routeContext(mobile);
@@ -208,6 +221,13 @@ async function main() {
     await mobilePage.getByRole('button',{name:'Synthetic related necklace'}).waitFor({timeout:10000});
     console.log('PASS mobile catalog opens product details, with explicit size, seller, comments and related link');
     assert.equal(await mobilePage.locator('img[alt="Photo not available for Synthetic ring"]').first().getAttribute('src'),'/img/product-photo-unavailable.svg');
+    await mobilePage.getByRole('button',{name:'Synthetic related necklace'}).click();
+    const genuinePhoto=mobilePage.locator('img[alt="Synthetic related necklace (listing photo)"]').first();
+    await genuinePhoto.waitFor({timeout:20000});
+    assert.equal(await genuinePhoto.getAttribute('src'),api+'/uploads/product/fixture-product.png');
+    await genuinePhoto.evaluate(img=>img.decode());
+    assert.ok(await genuinePhoto.evaluate(img=>img.naturalWidth>0));
+    console.log('PASS genuine backend product upload decodes; legacy seeded photo stays placeholder');
     const narrow = await browser.newContext({viewport:{width:390,height:844}});
     await routeContext(narrow);
     const narrowPage = await narrow.newPage();
@@ -234,6 +254,20 @@ async function main() {
     await page.getByText('Synthetic ring', { exact: true }).first().waitFor({ timeout: 20000 });
     await page.getByText('Synthetic populated store',{exact:true}).first().waitFor({timeout:20000});
     assert.equal(await page.getByText('Synthetic empty store',{exact:true}).count(),0);
+    const externalAvatar=page.getByAltText('Image not available for Synthetic populated store',{exact:true}).first();
+    await externalAvatar.waitFor({timeout:20000});
+    assert.equal(await externalAvatar.getAttribute('src'),'/img/media-unavailable.svg');
+    await externalAvatar.evaluate(img=>img.decode());
+    const legacyImage=page.getByAltText('Image not available for Synthetic legacy article',{exact:true}).first();
+    await legacyImage.waitFor({timeout:20000});await legacyImage.evaluate(img=>img.decode());
+    const validImage=page.getByAltText('Synthetic valid article (uploaded image)',{exact:true}).first();
+    await validImage.waitFor({timeout:20000});await validImage.evaluate(img=>img.decode());
+    assert.equal(await validImage.getAttribute('src'),api+'/uploads/article/fixture-article.png');
+    const failedImage=page.getByAltText('Image not available for Synthetic missing article',{exact:true}).first();
+    await failedImage.waitFor({timeout:20000});await failedImage.evaluate(img=>img.decode());
+    assert.equal(await failedImage.getAttribute('src'),'/img/media-unavailable.svg');
+    assert.ok(missingUploadRequests>0,'valid-but-missing upload exercised onError');
+    console.log('PASS home store/article images reject unknown URL, decode valid upload, and fallback on missing upload');
     assert.doesNotMatch(await page.locator('body').innerText(), /PRIVATE_FIXTURE_CONTACT|PRIVATE_FIXTURE_ADDRESS|PRIVATE_FIXTURE_FULLNAME/);
     await page.getByRole('button',{name:'About this demo · Engineering case study'}).or(page.getByRole('link',{name:'About this demo · Engineering case study'})).waitFor();
     await page.getByRole('link',{name:'About this demo · Engineering case study'}).click();
@@ -248,6 +282,8 @@ async function main() {
     assert.equal(await page.getByText('OOPS',{exact:true}).count(),0);
     delayStoreList=false;
     await page.getByText('Synthetic empty store',{exact:true}).first().waitFor({timeout:20000});
+    const genuineAvatar=page.getByAltText('Synthetic empty store (uploaded image)',{exact:true}).first();
+    await genuineAvatar.waitFor({timeout:10000});await genuineAvatar.evaluate(img=>img.decode());
     assert.doesNotMatch(await page.locator('body').innerText(), /PRIVATE_FIXTURE_CONTACT|PRIVATE_FIXTURE_ADDRESS|PRIVATE_FIXTURE_FULLNAME/);
     await mobilePage.goto(app+'/store',{waitUntil:'domcontentloaded'});
     await mobilePage.getByText('Synthetic empty store',{exact:true}).waitFor({timeout:20000});
@@ -258,6 +294,22 @@ async function main() {
     await page.getByText('Synthetic populated store',{exact:true}).first().waitFor({timeout:20000});
     assert.doesNotMatch(await page.locator('body').innerText(), /PRIVATE_FIXTURE_CONTACT|PRIVATE_FIXTURE_ADDRESS|PRIVATE_FIXTURE_FULLNAME/);
     console.log('PASS ordinary store list retains empty stores and public detail hides direct contact/full name');
+    await page.goto(app+'/community/detail?articleCategory=FREE&id='+legacyArticle._id,{waitUntil:'domcontentloaded'});
+    await page.getByText('Synthetic article fixture body',{exact:true}).waitFor({timeout:20000});
+    const articleBodyImages=page.locator('img[alt="Image not available"]');
+    await articleBodyImages.first().waitFor({timeout:10000});
+    assert.equal(await articleBodyImages.first().getAttribute('src'),'/img/media-unavailable.svg');
+    await articleBodyImages.first().evaluate(img=>img.decode());
+    console.log('PASS untrusted article HTML cannot request external images');
+    await page.goto(app+'/community/detail?articleCategory=FREE&id='+validArticle._id,{waitUntil:'domcontentloaded'});
+    await page.getByText('Synthetic markdown fixture',{exact:true}).waitFor({timeout:20000});
+    const markdownFallback=page.locator('img[alt="Image not available"]').first();
+    await markdownFallback.waitFor({timeout:15000});
+    assert.equal(await markdownFallback.getAttribute('src'),'/img/media-unavailable.svg');
+    const markdownUpload=page.locator('img[alt="Uploaded image"]').first();
+    await markdownUpload.waitFor({timeout:10000});await markdownUpload.evaluate(img=>img.decode());
+    assert.equal(await markdownUpload.getAttribute('src'),api+'/uploads/article/fixture-article.png');
+    console.log('PASS untrusted Markdown media uses the same local fallback and genuine upload resolver');
     await mobilePage.goto(app+'/cs?tab=notice',{waitUntil:'domcontentloaded'});
     await mobilePage.getByRole('button',{name:'Synthetic notice'}).click({timeout:20000});
     await mobilePage.getByText('Safe notice fixture',{exact:true}).waitFor({timeout:10000});
@@ -413,6 +465,9 @@ async function main() {
     assert.equal(writes, 0, 'no ordering/auth/mutation calls');
     assert.equal(ai, 0, 'no model requests');
     assert.equal(external, 0, 'no remote browser requests');
+    assert.deepEqual(malformedImageRequests,[],'no malformed legacy image requests');
+    assert.ok(publicImage404s.length>0,'valid missing upload exercised');
+    assert.ok(publicImage404s.every(path=>path==='/uploads/article/fixture-missing.png'),'only intentionally missing valid upload may return 404: '+JSON.stringify(publicImage404s));
     console.log(`All UI scenarios passed: ${calls} mocked GraphQL calls, ${mockWrites.length} intercepted fixture mutations, ${writes} unexpected writes, ${ai} AI requests, ${external} remote requests.`);
     await context.close();
     await mobile.close();

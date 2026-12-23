@@ -1,3 +1,4 @@
+import { resolvePublicMedia, publicMediaAlt, publicMediaError } from '../../config';
 import React, { useState } from 'react';
 import { useRouter } from 'next/router';
 import { Box, IconButton, Stack, Typography } from '@mui/material';
@@ -28,9 +29,7 @@ const TopStoreCard = (props: TopStoreProps) => {
 	const [glow, setGlow] = useState(false);
 	const { t } = useTranslation('common');
 
-	const storeImage = store?.memberImage
-		? `${process.env.REACT_APP_API_URL}/${store?.memberImage}`
-		: '/img/profile/defaultStore.jpg';
+	const storeImage = resolvePublicMedia(store?.memberImage, 'member');
 
 	/** HANDLERS **/
 	const pushDetailHandler = async (storeId: string) => {

@@ -4,7 +4,7 @@ import useDeviceDetect from '../../hooks/useDeviceDetect';
 import { Box, IconButton, Stack, Typography } from '@mui/material';
 import { BoardArticle } from '../../types/board-article/board-article';
 import Moment from 'react-moment';
-import { REACT_APP_API_URL } from '../../config';
+import { resolvePublicMedia, resolvePublicUpload, publicMediaAlt, publicMediaError } from '../../config';
 import { useReactiveVar } from '@apollo/client';
 import { userVar } from '../../../apollo/store';
 import RemoveRedEyeIcon from '@mui/icons-material/RemoveRedEye';
@@ -30,11 +30,7 @@ const CommunityCard = (props: CommunityCardProps) => {
 	};
 
 	const contentImage = getFirstImageFromContent(boardArticle.articleContent || '');
-	const imagePath: string = contentImage
-		? contentImage
-		: boardArticle?.articleImage
-			? `${REACT_APP_API_URL}/${boardArticle.articleImage}`
-			: '/img/community/communityImg.png';
+	const imagePath = resolvePublicUpload(contentImage, 'article') ?? resolvePublicMedia(boardArticle?.articleImage, 'article');
 
 	/** HANDLERS **/
 	const chooseArticleHandler = (e: React.SyntheticEvent, boardArticle: BoardArticle) => {
@@ -63,7 +59,7 @@ const CommunityCard = (props: CommunityCardProps) => {
 				onClick={(e: any) => chooseArticleHandler(e, boardArticle)}
 			>
 				<Stack className="image-box">
-					<img src={imagePath} alt="Article Image" className="card-img" />
+					<img src={imagePath} alt={publicMediaAlt(boardArticle.articleTitle, imagePath, "article")} onError={e=>publicMediaError(e,boardArticle.articleTitle)} className="card-img" />
 				</Stack>
 
 				<Stack className="desc-box" sx={{ marginTop: '-20px' }}>

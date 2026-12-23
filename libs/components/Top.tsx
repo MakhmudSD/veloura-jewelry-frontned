@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { useReactiveVar } from '@apollo/client';
 import { basketItemsVar, userVar } from '../../apollo/store';
 import { getJwtToken, logOut, updateUserInfo } from '../auth';
-import { REACT_APP_API_URL } from '../config';
+import { resolvePublicMedia, publicMediaError } from '../config';
 
 import {
 	Badge,
@@ -418,11 +418,8 @@ const Top = () => {
 
 											<div className={'login-user'} onClick={(event: any) => setLogoutAnchor(event.currentTarget)}>
 												<img
-													src={
-														user?.memberImage
-															? `${REACT_APP_API_URL}/${user?.memberImage}`
-															: '/img/profile/defaultUser3.svg'
-													}
+													src={resolvePublicMedia(user?.memberImage, 'member')}
+							onError={e => publicMediaError(e)}
 													alt=""
 												/>
 											</div>

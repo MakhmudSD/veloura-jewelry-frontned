@@ -261,3 +261,35 @@ test('ring requests require an explicit valid size rather than an invented defau
   for(const value of ['', '0', '25', '2.5', ' 10', 'NaN']) assert.equal(requestedRingSize(value),null);
   assert.equal(requestedRingSize('10'),10);
 });
+
+test('public media resolver only permits real backend upload paths and never malformed, remote or cross-kind data', () => {
+  const { resolvePublicUpload, resolvePublicMedia, resolveProductPhoto, PUBLIC_MEDIA_PLACEHOLDER, PRODUCT_PHOTO_PLACEHOLDER, REACT_APP_API_URL } = require('../libs/config.ts');
+  const base = new URL(REACT_APP_API_URL).origin;
+  for(const raw of [undefined,null,'','undefined/https://external.invalid/p.png','https:/external.invalid/p.png','https://external.invalid/uploads/member/portrait.png','//external.invalid/uploads/member/portrait.png','/undefined/img/products/cartier.jpg','/img/products/cartier.jpg','/img/banner/header1.svg','/uploads/member/../secret.png','/uploads/member/%2e%2e/secret.png','/uploads/MEMBER/photo.png','/uploads/member/photo.png?token=fixture','/uploads/member/photo.php','/uploads/unknown/photo.png','javascript:alert(1)','data:image/png;base64,abc','/uploads/member/x\\photo.png',base+'/uploads/member/photo.png#x',base+'.external.invalid/uploads/member/photo.png']) {
+    assert.equal(resolvePublicMedia(raw),PUBLIC_MEDIA_PLACEHOLDER, 'unsafe or unknown image must not be requested');
+  }
+  assert.equal(resolvePublicMedia('uploads/member/portrait.png','member'),base+'/uploads/member/portrait.png');
+  assert.equal(resolvePublicMedia(base+'/uploads/article/photo.webp','article'),base+'/uploads/article/photo.webp');
+  assert.equal(resolvePublicMedia('/uploads/article/photo.jpeg','member'),PUBLIC_MEDIA_PLACEHOLDER);
+  assert.equal(resolveProductPhoto('/uploads/member/avatar.jpg'),PRODUCT_PHOTO_PLACEHOLDER);
+  assert.equal(resolveProductPhoto('/uploads/product/actual.jpg'),base+'/uploads/product/actual.jpg');
+  assert.match(fs.readFileSync('public'+PUBLIC_MEDIA_PLACEHOLDER,'utf8'),/Image not available/);
+});
+test('public media resolution remains safe when both API env overrides are absent', () => {
+  const { execFileSync } = require('node:child_process');
+  const output=execFileSync(process.execPath,['-e', "require('./tests/register-typescript.cjs'); const c=require('./libs/config.ts'); process.stdout.write(JSON.stringify([c.resolvePublicMedia('/uploads/member/photo.png','member'),c.resolvePublicMedia('https://external.invalid/uploads/member/photo.png','member')]))"], {env:{...process.env,REACT_APP_API_URL:'',NEXT_PUBLIC_API_URL:'',NODE_ENV:'production'},encoding:'utf8'});
+  assert.deepEqual(JSON.parse(output),['https://veloura-api-rpx7.onrender.com/uploads/member/photo.png','/img/media-unavailable.svg']);
+  const invalid=execFileSync(process.execPath,['-e', "require('./tests/register-typescript.cjs'); const c=require('./libs/config.ts'); process.stdout.write(c.resolvePublicMedia('/uploads/member/photo.png','member'))"], {env:{...process.env,REACT_APP_API_URL:'undefined',NEXT_PUBLIC_API_URL:'',NODE_ENV:'production'},encoding:'utf8'});
+  assert.equal(invalid,'/img/media-unavailable.svg');
+});
+test('failed public image falls back only once; valid and invalid image descriptions remain honest', () => {
+  const { publicMediaError, publicMediaAlt, PUBLIC_MEDIA_PLACEHOLDER }=require('../libs/config.ts');
+  const image={_src:'/uploads/member/missing.png',alt:'Synthetic store',assignments:0,getAttribute(){return this._src},set src(v){this.assignments++;this._src=v},get src(){return this._src},removeAttribute(){}};
+  publicMediaError({currentTarget:image},'Synthetic store');
+  publicMediaError({currentTarget:image},'Synthetic store');
+  assert.equal(image.src,PUBLIC_MEDIA_PLACEHOLDER);
+  assert.equal(image.assignments,1);
+  assert.equal(image.alt,'Image not available for Synthetic store');
+  assert.equal(publicMediaAlt('Synthetic store','https://example.invalid/image.jpg','member'),'Image not available for Synthetic store');
+  assert.equal(publicMediaAlt('Synthetic store','/uploads/member/photo.png','member'),'Synthetic store (uploaded image)');
+});

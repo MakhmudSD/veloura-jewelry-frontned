@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import '@toast-ui/editor/dist/toastui-editor.css';
 import { Box, Stack, CircularProgress } from '@mui/material';
 import dynamic from 'next/dynamic';
-import SafeHtml from '../common/SafeHtml';
+import SafeHtml, { sanitizePublicHtml, handleRichMediaError } from '../common/SafeHtml';
 import type { ViewerProps } from '@toast-ui/react-editor';
 
 const Viewer = dynamic<ViewerProps>(
@@ -29,13 +29,14 @@ const TViewer = ({ markdown }: { markdown: string }) => {
 
   return (
     <Stack sx={{ background: 'white', mt: '30px', borderRadius: '10px' }}>
-      <Box component="div" sx={{ m: '40px' }}>
+      <Box component="div" sx={{ m: '40px' }} onErrorCapture={handleRichMediaError}>
         {editorLoaded ? (
           isHTML(markdown) ? (
             <SafeHtml html={markdown} />
           ) : (
             <Viewer
               initialValue={markdown}
+              customHTMLSanitizer={sanitizePublicHtml}
               usageStatistics={false}
             />
           )
