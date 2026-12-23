@@ -1,3 +1,4 @@
+import { isRingListing } from '../../catalog/listingPresentation';
 import { canAddToCart } from '../../checkout/fulfillment';
 import React, { useState } from 'react';
 import { Stack, Box, Typography, IconButton } from '@mui/material';
@@ -94,6 +95,7 @@ const TrendProductCard = (props: TrendProductCardProps) => {
 
 			return;
 		}
+		if (isRingListing(product.productCategory)) { void router.push({ pathname: '/product/detail', query: { id: product._id } }); return; }
 		handleAdd(product._id, product.productTitle, imagePath, product.productPrice);
 	};
 

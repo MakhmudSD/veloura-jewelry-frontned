@@ -5,6 +5,7 @@ import MuiAccordionSummary, { AccordionSummaryProps } from '@mui/material/Accord
 import {
   AccordionDetails,
   Box,
+  Button,
   Stack,
   Typography,
 } from '@mui/material';
@@ -47,7 +48,7 @@ const categoryLabels: Record<FaqCategory, string> = {
 	MEMBERSHIP: 'Membership',
 	COMMUNITY: 'Community',
 	OTHERS: 'Other',
-	[FaqCategory.GENERAL]: ''
+	[FaqCategory.GENERAL]: 'General'
 };
 
 const Faq = () => {
@@ -55,7 +56,7 @@ const Faq = () => {
   const [category, setCategory] = useState<FaqCategory>(FaqCategory.PRODUCT);
   const [expanded, setExpanded] = useState<string | false>(false);
 
-  const { data, loading } = useQuery(GET_FAQS, {
+  const { data, loading, error, refetch } = useQuery(GET_FAQS, {
     fetchPolicy: 'network-only',
   });
 
@@ -75,32 +76,23 @@ const Faq = () => {
     setExpanded(newExpanded ? panel : false);
   };
 
-  if (device === 'mobile') return <div>FAQ MOBILE</div>;
+
 
   return (
     <Stack className="faq-content">
-      <Box className="categories" component="div">
-        {Object.entries(categoryLabels).map(([key, label]) => (
-          <div
-            key={key}
-            className={category === key ? 'active' : ''}
-            onClick={() => setCategory(key as FaqCategory)}
-          >
-            {label}
-          </div>
-        ))}
+      <Box className="categories" component="div" sx={device === 'mobile' ? {display:'flex',gap:1,flexWrap:'wrap',mb:2} : undefined}>
+        {Object.entries(categoryLabels).map(([key, label]) => <Button key={key} aria-pressed={category === key} variant={category === key?'contained':'outlined'} onClick={() => {setCategory(key as FaqCategory);setExpanded(false);}}>{label}</Button>)}
       </Box>
 
       <Box className="wrap" component="div">
-        {loading && <Typography>Loading...</Typography>}
-        {!loading && groupedFaqs[category] && groupedFaqs[category].length > 0 ? (
+        {loading ? <Typography role="status">Loading FAQs…</Typography> : error ? <Typography role="alert">FAQs could not be loaded. <Button onClick={() => void refetch()}>Try again</Button></Typography> : groupedFaqs[category] && groupedFaqs[category].length > 0 ? (
           groupedFaqs[category].map((ele: any) => (
             <Accordion
               expanded={expanded === ele._id}
               onChange={handleChange(ele._id)}
               key={ele._id}
             >
-              <AccordionSummary id="panel1d-header" className="question" aria-controls="panel1d-content">
+              <AccordionSummary id={`faq-${ele._id}-header`} className="question" aria-controls={`faq-${ele._id}-content`}>
                 <Typography className="badge" variant="h4">Q</Typography>
                 <Typography>{ele.question}</Typography>
               </AccordionSummary>

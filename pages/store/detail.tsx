@@ -260,7 +260,7 @@ const StoreDetail: NextPage = ({ initialInput, initialComment, ...props }: any) 
 								className={'info'}
 								onClick={() => redirectToMemberPageHandler(store?._id as string)}
 							>
-								<strong>{store?.memberFullName ?? store?.memberNick}</strong>
+								<strong>{store?.memberNick}</strong>
 								<div>Contact details not verified</div><Button onClick={e => { e.stopPropagation(); router.push("/cs?tab=contact"); }}>In-app contact</Button>
 								<div>
 									<img src="/img/stores/description.png" alt="Description" />

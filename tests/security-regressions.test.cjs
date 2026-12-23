@@ -252,3 +252,12 @@ test('unavailable images are described accurately and a failed upload falls back
   productPhotoError({currentTarget:image},'Fixture ring'); // no fallback loop
   assert.equal(image.src,PRODUCT_PHOTO_PLACEHOLDER);
 });
+
+test('ring requests require an explicit valid size rather than an invented default', () => {
+  const { isRingListing, requestedRingSize } = require('../libs/catalog/listingPresentation.ts');
+  assert.equal(isRingListing('RING'),true);
+  assert.equal(isRingListing('WEDDING_RING'),true);
+  assert.equal(isRingListing('NECKLACE'),false);
+  for(const value of ['', '0', '25', '2.5', ' 10', 'NaN']) assert.equal(requestedRingSize(value),null);
+  assert.equal(requestedRingSize('10'),10);
+});

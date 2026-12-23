@@ -1,4 +1,4 @@
-import { listingOptions } from '../../libs/catalog/listingPresentation';
+import { listingOptions, isRingListing, requestedRingSize } from '../../libs/catalog/listingPresentation';
 import Head from 'next/head';
 import React, { ChangeEvent, useEffect, useState } from 'react';
 import { Box, Button, CircularProgress, Divider, IconButton, Stack, Typography } from '@mui/material';
@@ -15,7 +15,7 @@ import { useRouter } from 'next/router';
 import { Product } from '../../libs/types/product/product';
 import moment from 'moment';
 import { formatterStr, likeTargetProductHandler } from '../../libs/utils';
-import { productWeight, resolveProductPhoto, productPhotoAlt, productPhotoError, ringSize } from '../../libs/config';
+import { resolveProductPhoto, productPhotoAlt, productPhotoError, ringSize } from '../../libs/config';
 import { basketItemsVar, setBasketItems, userVar } from '../../apollo/store';
 import { CommentInput, CommentsInquiry } from '../../libs/types/comment/comment.input';
 import { Comment } from '../../libs/types/comment/comment';
@@ -37,7 +37,6 @@ import {
 } from '../../apollo/user/mutation';
 import { sweetErrorHandling, sweetMixinErrorAlert } from '../../libs/sweetAlert';
 import { ProductsInquiry } from '../../libs/types/product/product.input';
-import { ProductCategory } from '../../libs/enums/product.enum';
 import { i18n, useTranslation } from 'next-i18next';
 import { availableStock, canAddToCart } from '../../libs/checkout/fulfillment';
 
@@ -61,7 +60,7 @@ const ProductDetail: NextPage = ({ initialComment, initialInput, ...props }: any
 	const [commentTotal, setCommentTotal] = useState<number>(0);
 	const [liked, setLiked] = useState(product?.meLiked?.[0]?.myFavorite || false);
 	const [glow, setGlow] = useState(false);
-	const [selectedRingSize, setSelectedRingSize] = useState<number>(ringSize[0]);
+	const [selectedRingSize, setSelectedRingSize] = useState<string>("");
 	const [quantity, setQuantity] = useState(1);
 
 	const [insertCommentData, setInsertCommentData] = useState<CommentInput>({
@@ -97,7 +96,9 @@ const ProductDetail: NextPage = ({ initialComment, initialInput, ...props }: any
 		if (!getProductData?.getProduct) return;
 		setProduct(getProductData.getProduct);
 		setSlideImage(getProductData.getProduct.productImages?.[0] ?? '');
+
 	}, [getProductData]);
+	useEffect(() => setSelectedRingSize(""), [productId]);
 
 	const {
 		loading: getProductsLoading,
@@ -225,12 +226,7 @@ const ProductDetail: NextPage = ({ initialComment, initialInput, ...props }: any
 		}
 	};
 
-	const isRingCategory =
-		product?.productCategory === ProductCategory.RING || product?.productCategory === ProductCategory.WEDDING_RING;
-
-	const selectedWeight = isRingCategory ? productWeight[ringSize.indexOf(selectedRingSize)] : undefined;
-
-	const selectedSize = isRingCategory ? selectedRingSize : null;
+	const isRingCategory = isRingListing(product?.productCategory);
 
 	const createCommentHandler = async () => {
 		try {
@@ -302,13 +298,17 @@ const ProductDetail: NextPage = ({ initialComment, initialInput, ...props }: any
 		if (!user?._id) { void router.push('/account/join?referrer=' + encodeURIComponent(router.asPath)); return; }
 
 		if (product) {
+            if (isRingCategory && requestedRingSize(selectedRingSize) === null) {
+                void sweetMixinErrorAlert('Choose your requested ring size before adding to the cart.');
+                return;
+            }
 			handleAdd(
 				product._id,
 				product.productTitle,
 				slideImage,
 				product.productPrice,
-				isRingCategory ? selectedRingSize ?? null : null,
-				isRingCategory ? selectedWeight ?? null : null,
+				isRingCategory ? requestedRingSize(selectedRingSize) : null,
+				null,
 				quantity,
 			);
 		}
@@ -337,7 +337,18 @@ const ProductDetail: NextPage = ({ initialComment, initialInput, ...props }: any
 			<Typography>{product.productDesc || 'No description provided.'}</Typography>
 			<Typography>Available stock: {availableStock(product)} units (excluding reserved units)</Typography>
 			{listingOptions(product).map(option => <Typography key={option} variant="caption">{option}</Typography>)}
-			<Button variant="contained" disabled={availableStock(product)===0} onClick={handleAddClick}>Add to cart</Button>
+			{isRingCategory && <Stack spacing={1}>
+              <Typography>Requested size (confirm sizing and availability with the store)</Typography>
+              <select aria-label="Requested ring size" value={selectedRingSize} onChange={e=>setSelectedRingSize(e.target.value)}>
+                <option value="">Choose a size</option>{ringSize.filter(size=>size>0).map(size=><option key={size} value={size}>{size}</option>)}
+              </select>
+            </Stack>}
+            <Button variant="contained" disabled={availableStock(product)===0} onClick={handleAddClick}>Add to cart</Button>
+            {product.memberId && <Button onClick={() => router.push({pathname:'/store/detail',query:{id:product.memberId}})}>Seller: {product.memberData?.memberNick || 'View store'}</Button>}
+            <Typography component="h2" variant="h6">Comments</Typography>
+            {getCommentsLoading ? <Typography role="status">Loading comments…</Typography> : getCommentsError ? <Typography role="alert">Comments unavailable. <Button onClick={() => void getCommentsRefetch({input:commentInquiry})}>Try again</Button></Typography> : productComments.length === 0 ? <Typography>No comments yet.</Typography> : productComments.map(comment => <Stack key={comment._id} sx={{overflowWrap:'anywhere'}}><Typography variant="subtitle2">{comment.memberData?.memberNick || 'Member'}</Typography><Typography>{comment.commentContent}</Typography></Stack>)}
+            {commentTotal > commentInquiry.limit && <MuiPagination page={commentInquiry.page} count={Math.ceil(commentTotal/commentInquiry.limit)} onChange={commentPaginationChangeHandler}/>}
+            {destinationProducts.some(related => related._id !== product._id) && <Stack spacing={1}><Typography component="h2" variant="h6">Related products</Typography>{destinationProducts.filter(related=>related._id!==product._id).map(related=><Button key={related._id} onClick={()=>router.push({pathname:'/product/detail',query:{id:related._id}})}>{related.productTitle}</Button>)}</Stack>}
 			<Button onClick={() => router.push('/checkout')}>View demo checkout</Button>
 			<Button onClick={() => router.push('/product')}>Back to products</Button>
 		</Stack>;
@@ -396,18 +407,21 @@ const ProductDetail: NextPage = ({ initialComment, initialInput, ...props }: any
 
 							{isRingCategory && (
 								<Box className="size-section">
-									<label className="label">Size:</label>
+									<label className="label">Requested size:</label>
 									<select
 										className="dropdown"
 										value={selectedRingSize}
-										onChange={(e) => setSelectedRingSize(Number(e.target.value))}
+										onChange={(e) => setSelectedRingSize(e.target.value)}
+ aria-label="Requested ring size"
 									>
-										{ringSize.map((size) => (
+										<option value="">Choose a size</option>
+{ringSize.filter(size => size > 0).map((size) => (
 											<option key={size} value={size}>
 												{size}
 											</option>
 										))}
 									</select>
+<Typography variant="caption">Confirm sizing and availability with the store.</Typography>
 								</Box>
 							)}
 

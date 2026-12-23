@@ -28,13 +28,14 @@ const product = {
 };
 const storeFixture = {
   __typename:'Member',_id:'000000000000000000000002',memberType:'STORE',memberStatus:'ACTIVE',memberAuthType:'EMAIL',
-  memberNick:'Synthetic populated store',memberFullName:'Synthetic populated store',memberImage:null,
+  memberNick:'Synthetic populated store',memberFullName:'PRIVATE_FIXTURE_FULLNAME',memberImage:null,
   memberDesc:'Synthetic shop for QA',memberProducts:1,memberArticles:0,memberFollowers:0,memberFollowings:0,
   memberPoints:0,memberLikes:0,memberViews:0,memberComments:0,memberRank:0,memberWarnings:0,memberBlocks:0,
   deletedAt:null,createdAt:'2026-12-01T00:00:00Z',updatedAt:'2026-12-01T00:00:00Z',meLiked:[],meFollowed:[],
   memberPhone:'PRIVATE_FIXTURE_CONTACT',memberAddress:'PRIVATE_FIXTURE_ADDRESS',
 };
 const emptyStoreFixture={...storeFixture,_id:'000000000000000000000003',memberNick:'Synthetic empty store',memberFullName:'Synthetic empty store',memberProducts:0};
+const relatedProduct={...product,_id:'000000000000000000000004',productTitle:'Synthetic related necklace',productCategory:'NECKLACE'};
 const counter = [{ __typename: 'TotalCounter', total: 1 }];
 
 async function main() {
@@ -59,6 +60,7 @@ async function main() {
     let switchFinished = false;
     const fixtureToken = (role, memberId = role==='ADMIN'?'fixture-admin':'fixture-buyer', claims={}) => [Buffer.from(JSON.stringify({alg:'HS256',typ:'JWT'})).toString('base64url'), Buffer.from(JSON.stringify({_id:memberId,memberType:role,memberStatus:'ACTIVE',memberNick:memberId,exp:Math.floor(Date.now()/1000)+3600,...claims})).toString('base64url'), 'not-a-real-signature'].join('.');
     let unauthorizedAdminReads = 0;
+    let delayStoreList=false;
     let fulfillmentState = { _id:'fixture-order', orderStatus:'PAUSE', inventoryState:'NONE', orderTotal:123456, createdAt:'2026-12-01T00:00:00Z', __typename:'Order' };
     const routeContext = async (context, mode = 'guest') => {
       await context.route('**/*', async (route) => {
@@ -72,6 +74,7 @@ async function main() {
           assert.equal(req.method(), 'POST', 'GraphQL transport uses POST');
           assert.equal((await req.allHeaders())['apollo-require-preflight'], 'true', 'GraphQL CSRF preflight header');
           const body = req.postDataJSON();
+          if(delayStoreList && body?.operationName==='GetStores') await wait(600);
           if (mode === 'guest') assert.doesNotMatch(body.query,/\bmemberPhone\b|\bmemberAddress\b/,'public queries must not request private contact');
           if (mode !== 'admin' && ['GetOrdersByAdmin','GetOrderByAdmin'].includes(body?.operationName)) unauthorizedAdminReads++;
           let data;
@@ -117,15 +120,20 @@ async function main() {
           else if (body?.operationName === 'GetNotifications') data={data:{getNotifications:{list:[],metaCounter:[{total:0}]}}};
           else if (body?.operationName === 'GetProducts') {
             data = fail ? { errors: [{ message: 'fixture backend unavailable' }] }
-              : { data: { getProducts: { __typename: 'Products', list: [product], metaCounter: counter } } };
+              : { data: { getProducts: { __typename: 'Products', list: body.variables?.input?.limit===4 ? [product,relatedProduct] : [product], metaCounter: counter } } };
           } else if (body?.operationName === 'GetProduct') {
-            data = { data: { getProduct: product } };
+            data = { data: { getProduct:body.variables?.input===relatedProduct._id?relatedProduct:product } };
           } else if (body?.operationName === 'GetNotices') {
             data = { data: { getNotices: { __typename: 'Notices', list: [{
               __typename: 'Notice', _id: id, noticeStatus: 'ACTIVE', noticeTitle: 'Synthetic notice',
               noticeContent: '<p>Safe notice fixture</p><img src=x onerror="window.__qaUnexpected=1"><iframe src="https://fixture.invalid/"></iframe><script>window.__qaUnexpected=1</script>',
               memberId: id, createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z'
             }], metaCounter: counter } } };
+          } else if (body?.operationName === 'GetAllFaqs') {
+            data={data:{getAllFaqs:[
+              {__typename:'Faq',_id:'fixture-active-faq',question:'Synthetic FAQ question',answer:'Synthetic FAQ answer',status:'ACTIVE',category:'PRODUCT',createdAt:'2026-12-01T00:00:00Z'},
+              {__typename:'Faq',_id:'fixture-blocked-faq',question:'PRIVATE_BLOCKED_FAQ',answer:'PRIVATE_BLOCKED_ANSWER',status:'BLOCKED',category:'PRODUCT',createdAt:'2026-12-01T00:00:00Z'}
+            ]}};
           } else if (body?.operationName === 'GetComments') {
             data = { data: { getComments: { __typename: 'Comments', list: [], metaCounter: [{ total: 0 }] } } };
           } else if (body?.operationName === 'GetBoardArticles') {
@@ -186,7 +194,12 @@ async function main() {
     await mobilePage.getByRole('button', { name: 'View details' }).first().click();
     await mobilePage.getByText('Synthetic ring', {exact:true}).first().waitFor({timeout:20000});
     await mobilePage.getByRole('button', {name:'Add to cart'}).first().waitFor({timeout:10000});
-    console.log('PASS mobile catalog opens product details');
+    assert.equal(await mobilePage.getByLabel('Requested ring size').inputValue(),'');
+    await mobilePage.getByRole('button',{name:'Seller: View store'}).waitFor({timeout:10000});
+    await mobilePage.getByRole('heading',{name:'Comments'}).waitFor({timeout:10000});
+    await mobilePage.getByText('No comments yet.',{exact:true}).waitFor({timeout:10000});
+    await mobilePage.getByRole('button',{name:'Synthetic related necklace'}).waitFor({timeout:10000});
+    console.log('PASS mobile catalog opens product details, with explicit size, seller, comments and related link');
     assert.equal(await mobilePage.locator('img[alt="Photo not available for Synthetic ring"]').first().getAttribute('src'),'/img/product-photo-unavailable.svg');
     const narrow = await browser.newContext({viewport:{width:390,height:844}});
     await routeContext(narrow);
@@ -214,22 +227,40 @@ async function main() {
     await page.getByText('Synthetic ring', { exact: true }).first().waitFor({ timeout: 20000 });
     await page.getByText('Synthetic populated store',{exact:true}).first().waitFor({timeout:20000});
     assert.equal(await page.getByText('Synthetic empty store',{exact:true}).count(),0);
-    assert.doesNotMatch(await page.locator('body').innerText(), /PRIVATE_FIXTURE_CONTACT|PRIVATE_FIXTURE_ADDRESS/);
+    assert.doesNotMatch(await page.locator('body').innerText(), /PRIVATE_FIXTURE_CONTACT|PRIVATE_FIXTURE_ADDRESS|PRIVATE_FIXTURE_FULLNAME/);
     await page.getByRole('button',{name:'About this demo · Engineering case study'}).or(page.getByRole('link',{name:'About this demo · Engineering case study'})).waitFor();
     await page.getByRole('link',{name:'About this demo · Engineering case study'}).click();
     await page.getByRole('heading',{name:'Evidence and boundaries'}).waitFor();
     assert.equal(await page.getByText(/No payment is collected/).count(),1);
+    assert.equal(await page.getByRole('link',{name:'Backend CI, December 22'}).getAttribute('href'),'https://github.com/MakhmudSD/veloura-jewelry-backend/actions/runs/51069208956');
     console.log('PASS signed-out engineering case study');
     console.log('PASS homepage loads synthetic catalog and only populated featured stores');
+    delayStoreList=true;
     await page.goto(app + '/store',{waitUntil:'domcontentloaded'});
+    await page.getByText('Loading stores…',{exact:true}).waitFor({timeout:10000});
+    assert.equal(await page.getByText('OOPS',{exact:true}).count(),0);
+    delayStoreList=false;
     await page.getByText('Synthetic empty store',{exact:true}).first().waitFor({timeout:20000});
-    assert.doesNotMatch(await page.locator('body').innerText(), /PRIVATE_FIXTURE_CONTACT|PRIVATE_FIXTURE_ADDRESS/);
+    assert.doesNotMatch(await page.locator('body').innerText(), /PRIVATE_FIXTURE_CONTACT|PRIVATE_FIXTURE_ADDRESS|PRIVATE_FIXTURE_FULLNAME/);
     await mobilePage.goto(app+'/store',{waitUntil:'domcontentloaded'});
     await mobilePage.getByText('Synthetic empty store',{exact:true}).waitFor({timeout:20000});
     await mobilePage.getByRole('button',{name:'View Store Info'}).first().click();
     await mobilePage.getByText('Contact details not verified. Use the in-app inquiry.').waitFor({timeout:20000});
-    assert.doesNotMatch(await mobilePage.locator('body').innerText(), /PRIVATE_FIXTURE_CONTACT|PRIVATE_FIXTURE_ADDRESS/);
-    console.log('PASS ordinary store list retains empty stores and public detail hides direct contact');
+    assert.doesNotMatch(await mobilePage.locator('body').innerText(), /PRIVATE_FIXTURE_CONTACT|PRIVATE_FIXTURE_ADDRESS|PRIVATE_FIXTURE_FULLNAME/);
+    await page.goto(app+'/store/detail?id='+storeFixture._id,{waitUntil:'domcontentloaded'});
+    await page.getByText('Synthetic populated store',{exact:true}).first().waitFor({timeout:20000});
+    assert.doesNotMatch(await page.locator('body').innerText(), /PRIVATE_FIXTURE_CONTACT|PRIVATE_FIXTURE_ADDRESS|PRIVATE_FIXTURE_FULLNAME/);
+    console.log('PASS ordinary store list retains empty stores and public detail hides direct contact/full name');
+    await mobilePage.goto(app+'/cs?tab=notice',{waitUntil:'domcontentloaded'});
+    await mobilePage.getByRole('button',{name:'Synthetic notice'}).click({timeout:20000});
+    await mobilePage.getByText('Safe notice fixture',{exact:true}).waitFor({timeout:10000});
+    assert.equal(await mobilePage.locator('.notice-content-html').locator('script, iframe, [onerror]').count(),0);
+    await mobilePage.getByRole('button',{name:'FAQ',exact:true}).click();
+    await mobilePage.getByText('Synthetic FAQ question',{exact:true}).click({timeout:20000});
+    await mobilePage.getByText('Synthetic FAQ answer',{exact:true}).waitFor({timeout:10000});
+    assert.doesNotMatch(await mobilePage.locator('body').innerText(), /PRIVATE_BLOCKED_FAQ|PRIVATE_BLOCKED_ANSWER/);
+    assert.equal(await mobilePage.evaluate(()=>document.documentElement.scrollWidth),390);
+    console.log('PASS mobile notices and active FAQs render safely without hidden draft content');
     assert.equal(await page.getByText(/100\+ Stores|Curated Scents for Every Mood|Premium Ingredients|1234 Veloura/).count(), 0);
     await page.goto(app + '/cs?tab=contact', {waitUntil:'domcontentloaded'});
     await page.getByText('Sign in with a customer or store account to send an in-app inquiry.', {exact:false}).waitFor({timeout:10000});
@@ -249,7 +280,22 @@ async function main() {
     await ownerPage.getByPlaceholder('Your Phone').waitFor({timeout:20000});
     await ownerPage.waitForFunction(()=>document.querySelector('input[placeholder="Your Phone"]')?.value==='+820000000000');
     assert.equal(await ownerPage.getByPlaceholder('Your address').inputValue(),'Fixture private address');
+    await ownerPage.goto(app+'/product/detail?id='+id,{waitUntil:'domcontentloaded'});
+    const sizeSelector=ownerPage.getByLabel('Requested ring size');
+    await sizeSelector.waitFor({timeout:20000});
+    assert.equal(await sizeSelector.inputValue(),'');
+    await ownerPage.getByRole('button',{name:'Add to Cart',exact:true}).click();
+    await ownerPage.getByText('Choose your requested ring size before adding to the cart.',{exact:true}).waitFor({timeout:10000});
+    assert.deepEqual(await ownerPage.evaluate(()=>JSON.parse(localStorage.getItem('velouraCart')||'[]')),[]);
+    await ownerPage.getByText('Choose your requested ring size before adding to the cart.',{exact:true}).waitFor({state:'hidden',timeout:10000});
+    await sizeSelector.selectOption('10');
+    await ownerPage.getByRole('button',{name:'Add to Cart',exact:true}).click();
+    const selectedCart=await ownerPage.evaluate(()=>JSON.parse(localStorage.getItem('velouraCart')||'[]'));
+    assert.equal(selectedCart.length,1);
+    assert.equal(selectedCart[0].ringSize,'10');
+    assert.equal(selectedCart[0].weight,null);
     await owner.close();
+    console.log('PASS authenticated synthetic ring requires explicit size; no guessed weight or implicit cart mutation');
     console.log('PASS own profile still initializes private contact fields from authenticated claims');
     const buyer = await browser.newContext();
     await routeContext(buyer,'buyer');

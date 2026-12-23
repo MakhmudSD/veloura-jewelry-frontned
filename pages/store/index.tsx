@@ -51,7 +51,7 @@ const StoreList: NextPage = ({ initialInput, ...props }: any) => {
 		variables: { input: searchFilter },
 		notifyOnNetworkStatusChange: true,
 		onCompleted: (data: any) => {
-			setStores(data?.getStores?.list);
+			setStores(data?.getStores?.list ?? []);
 			setTotal(data?.getStores?.metaCounter[0]?.total);
 		},
 	});
@@ -229,7 +229,7 @@ const StoreList: NextPage = ({ initialInput, ...props }: any) => {
 						</Box>
 					</Stack>
 					<Stack className={'card-wrapper'}>
-						{stores?.length === 0 ? (
+						{getStoresLoading ? <Typography role="status">Loading stores…</Typography> : getStoresError ? <Typography role="alert">Stores could not be loaded. <Button onClick={() => void getStoresRefetch()}>Try again</Button></Typography> : stores?.length === 0 ? (
 							<Box component={'div'} className={'empty-list'}>
 								<Box className={'empty-list-content'}>
 									<img src="/img/icons/empty.png" alt="" />
@@ -256,7 +256,7 @@ const StoreList: NextPage = ({ initialInput, ...props }: any) => {
 							<>
 								<Stack className="pagination-box">
 									<Pagination
-										count={Math.ceil(stores.length / initialInput.limit)}
+										count={Math.max(1,Math.ceil(total / searchFilter.limit))}
 										onChange={paginationChangeHandler}
 										variant="outlined"
 										shape="rounded"
@@ -267,7 +267,7 @@ const StoreList: NextPage = ({ initialInput, ...props }: any) => {
 										classes={{ ul: 'custom-pagination-ul' }}
 									/>
 									<Typography className="total-result">
-										Showing {stores.length} of {stores.length} products
+										Showing {stores.length} of {total} stores
 									</Typography>
 								</Stack>
 							</>

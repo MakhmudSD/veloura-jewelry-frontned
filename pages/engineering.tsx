@@ -16,6 +16,7 @@ export default function Engineering() {
       <Typography>Browse products without an account, open a product, and see the guest checkout boundary. Signed-out visitors cannot place orders or open protected administration pages. A deterministic shopping guide does not call a paid model.</Typography>
       <Typography component="h2" variant="h5">Evidence and boundaries</Typography>
       <Typography>The inventory release passed 108 backend tests (including 13 isolated MongoDB replica-set integration tests), 18 frontend offline tests and 14 browser scenarios on December 22, 2026. Production checks covered signed-out desktop and mobile flows. Authenticated checkout and admin fulfillment were tested with synthetic data, not real customer orders. This is not a payment gateway.</Typography>
+      <Typography>Release verification: <a href="https://github.com/MakhmudSD/veloura-jewelry-backend/actions/runs/51069208956" target="_blank" rel="noopener noreferrer">Backend CI, December 22</a> · <a href="https://github.com/MakhmudSD/veloura-jewelry-frontned/actions/runs/51070204880" target="_blank" rel="noopener noreferrer">Frontend CI, December 22</a></Typography>
       <Button component={Link} href="/product" variant="contained">Browse the catalog</Button>
       <Button component={Link} href="/">Return to storefront</Button>
     </Stack>
