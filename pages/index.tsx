@@ -9,7 +9,6 @@ import TrendProducts from '../libs/components/homepage/TrendProducts';
 import IconWall from '../libs/components/homepage/IconWall';
 import TopStores from '../libs/components/homepage/TopStores';
 import Shipping from '../libs/components/homepage/Shipping';
-import CategoryProducts from '../libs/components/homepage/CategoryProducts';
 import Advertisement from '../libs/components/homepage/Advertisement';
 import CommunityBoards from '../libs/components/homepage/CommunityBoards';
 import DualNavigationCards from '../libs/components/homepage/DualCard';
@@ -42,7 +41,6 @@ const Home: NextPage<{ isMobile: boolean }> = (props) => {
           <TrendProducts />
           <Advertisement />
           <IconWall />
-          <CategoryProducts />
           <TopStores />
           <Shipping />
           <CommunityBoards />

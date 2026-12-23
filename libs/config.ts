@@ -93,7 +93,20 @@ export function resolveProductPhoto(path?: string | null): string {
   try {
     const url = new URL(resolved);
     const api = new URL(REACT_APP_API_URL);
-    if (url.origin === api.origin && /^\/uploads\//.test(url.pathname)) return url.href;
+    if (!url.username && !url.password && url.origin === api.origin && /^\/uploads\//.test(url.pathname)) return url.href;
   } catch {}
   return PRODUCT_PHOTO_PLACEHOLDER;
+}
+
+export function productPhotoAlt(title: string, path?: string | null): string {
+  return resolveProductPhoto(path) === PRODUCT_PHOTO_PLACEHOLDER
+    ? 'Photo not available for ' + title
+    : title + ' (listing photo)';
+}
+
+export function productPhotoError(event: { currentTarget: EventTarget }, title: string): void {
+  const img = event.currentTarget as HTMLImageElement;
+  if (img.getAttribute('src') === PRODUCT_PHOTO_PLACEHOLDER) return;
+  img.src = PRODUCT_PHOTO_PLACEHOLDER;
+  img.alt = 'Photo not available for ' + title;
 }

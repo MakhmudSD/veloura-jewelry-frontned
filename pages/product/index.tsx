@@ -1,3 +1,4 @@
+import { listingOptions } from '../../libs/catalog/listingPresentation';
 import React, { ChangeEvent, MouseEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { NextPage } from 'next';
 import {
@@ -19,7 +20,7 @@ import useDeviceDetect from '../../libs/hooks/useDeviceDetect';
 import withLayoutBasic from '../../libs/components/layout/LayoutBasic';
 import CatalogStatus from '../../libs/components/common/CatalogStatus';
 import { readCatalogInput } from '../../libs/catalog/queryState';
-import { resolveProductPhoto } from '../../libs/config';
+import { resolveProductPhoto, productPhotoAlt, productPhotoError } from '../../libs/config';
 import Filter from '../../libs/components/product/Filter';
 import { useRouter } from 'next/router';
 import { ProductsInquiry } from '../../libs/types/product/product.input';
@@ -167,8 +168,8 @@ const ProductList: NextPage = ({ initialInput, ...props }: any) => {
 			<CatalogStatus loading={getProductsLoading || !router.isReady} failed={!!getProductsError} count={products.length} retry={retry} />
 			{!getProductsError && products.map(product => (
 				<Stack key={product._id} direction="row" alignItems="center" spacing={2} sx={{ borderBottom: '1px solid #ddd', pb: 2 }}>
-					<Box component="img" src={resolveProductPhoto(product.productImages?.[0])} alt={product.productTitle} sx={{ width: 100, height: 100, objectFit: 'cover' }} />
-					<Box flex={1}><Typography>{product.productTitle}</Typography><Typography>₩{product.productPrice.toLocaleString()}</Typography>
+					<Box component="img" src={resolveProductPhoto(product.productImages?.[0])} alt={productPhotoAlt(product.productTitle, product.productImages?.[0])} onError={e => productPhotoError(e, product.productTitle)} sx={{ width: 100, height: 100, objectFit: 'cover' }} />
+					<Box flex={1}><Typography>{product.productTitle}</Typography><Typography>₩{product.productPrice.toLocaleString()}</Typography>{listingOptions(product).map(option => <Typography key={option} variant="caption" display="block">{option}</Typography>)}
 					<Button onClick={() => router.push({ pathname: '/product/detail', query: { id: product._id } })}>View details</Button></Box>
 				</Stack>
 			))}

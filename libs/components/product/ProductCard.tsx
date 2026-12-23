@@ -1,3 +1,4 @@
+import { listingOptions } from '../../catalog/listingPresentation';
 import { canAddToCart } from '../../checkout/fulfillment';
 import React, { useEffect, useState } from 'react';
 import { Box, IconButton, Typography } from '@mui/material';
@@ -9,7 +10,7 @@ import { useRouter } from 'next/router';
 import { useReactiveVar } from '@apollo/client';
 import Link from 'next/link';
 import { Product } from '../../types/product/product';
-import { resolveProductPhoto } from '../../config';
+import { resolveProductPhoto, productPhotoAlt, productPhotoError } from '../../config';
 import { formatterStr } from '../../utils';
 import { basketItemsVar, setBasketItems, userVar } from '../../../apollo/store';
 import useDeviceDetect from '../../hooks/useDeviceDetect';
@@ -93,8 +94,8 @@ const ProductCard = ({
 		<div className={`card-config ${recentlyVisited ? 'recently-visited' : ''}`}>
 			{/* IMAGE */}
 			<Box className="card-img" onClick={() => pushDetailHandler(product._id)}>
-				<img className="main-img" src={image1} alt={product.productTitle} />
-				{product?.productImages?.[1] && image2 !== image1 && <img className="hover-img" src={image2} alt={product.productTitle} />}
+				<img className="main-img" src={image1} alt={productPhotoAlt(product.productTitle, image1)} onError={e => productPhotoError(e, product.productTitle)} />
+				{product?.productImages?.[1] && image2 !== image1 && <img className="hover-img" src={image2} alt={productPhotoAlt(product.productTitle, image2)} onError={e => productPhotoError(e, product.productTitle)} />}
 				{product?.productCategory && (
 					<Box className="badge">
 						<Typography className="badge-text">{product.productCategory}</Typography>
@@ -162,8 +163,7 @@ const ProductCard = ({
 					</div>
 
 					<div className="types">
-						{image1 !== resolveProductPhoto(null) && product.productLimited === true && <span>Listed as limited</span>}
-						{image1 !== resolveProductPhoto(null) && product.productBarter === true && <span>Barter listed</span>}
+												{listingOptions(product).map(option => <Typography key={option} variant="caption" display="block">{option}</Typography>)}
 					</div>
 				</div>
 			</div>

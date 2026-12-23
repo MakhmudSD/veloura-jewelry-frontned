@@ -113,7 +113,7 @@ const TopStores = (props: TopStoresProps) => {
 								<Box className="empty-list-content">
 									<img src="/img/icons/empty.png" alt="" />
 									<span>{t('OOPS')}</span>
-									<strong>{t('There are no stores available at the moment')}</strong>
+									<strong>{t('No featured stores with listed products yet')}</strong>
 								</Box>
 							</Box>
 						) : (
@@ -177,7 +177,7 @@ const TopStores = (props: TopStoresProps) => {
 								<Box className={'empty-list-content'}>
 									<img src="/img/icons/empty.png" alt="" />
 									<span>{t('OOPS')}</span>
-									<strong>{t('There are no stores available at the moment')}</strong>
+									<strong>{t('No featured stores with listed products yet')}</strong>
 									<p>
 										{t(
 											'Please check back later.',

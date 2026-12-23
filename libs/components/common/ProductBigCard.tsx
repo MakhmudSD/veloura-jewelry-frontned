@@ -1,3 +1,4 @@
+import { listingOptions } from '../../catalog/listingPresentation';
 import { canAddToCart } from '../../checkout/fulfillment';
 import React, { useEffect, useState } from 'react';
 import { Box, IconButton, Typography } from '@mui/material';
@@ -8,7 +9,7 @@ import { useReactiveVar } from '@apollo/client';
 import { basketItemsVar, setBasketItems, userVar } from '../../../apollo/store';
 import { useRouter } from 'next/router';
 import { Product } from '../../types/product/product';
-import { resolveProductPhoto } from '../../config';
+import { resolveProductPhoto, productPhotoAlt, productPhotoError } from '../../config';
 import { formatterStr } from '../../utils';
 import useDeviceDetect from '../../hooks/useDeviceDetect';
 import { sweetBasicAlert, sweetMixinErrorAlert } from '../../sweetAlert';
@@ -56,7 +57,7 @@ const ProductBigCard = ({
     const index = currentItems.findIndex((item) => item.productId === id);
     if (!canAddToCart(product, index >= 0 ? currentItems[index].itemQuantity : 0, 1) || (index < 0 && currentItems.length >= 50)) { void sweetMixinErrorAlert('Not enough available stock or cart limit reached.'); return; }
     const updatedItems = currentItems.map(row => ({...row}));
-  
+
     if (index > -1) {
       updatedItems[index].itemQuantity += 1;
     } else {
@@ -72,10 +73,10 @@ const ProductBigCard = ({
         weight: null,
       });
     }
-  
+
     setBasketItems(updatedItems);
   };
-  
+
 
   const handleAddClick = (e: React.MouseEvent) => {
       e.stopPropagation();
@@ -96,9 +97,9 @@ const ProductBigCard = ({
     <div className={`card-config ${recentlyVisited ? 'recently-visited' : ''}`}>
       {/* IMAGE */}
       <Box className="card-img" onClick={() => pushDetailHandler(product._id)}>
-        <img className="main-img" src={image1} alt={product.productTitle} />
+        <img className="main-img" src={image1} alt={productPhotoAlt(product.productTitle, image1)} onError={e => productPhotoError(e, product.productTitle)} />
         {product?.productImages?.[1] && image2 !== image1 && (
-          <img className="hover-img" src={image2} alt={product.productTitle} />
+          <img className="hover-img" src={image2} alt={productPhotoAlt(product.productTitle, image2)} onError={e => productPhotoError(e, product.productTitle)} />
         )}
         {product?.productCategory && (
           <Box className="badge">
@@ -156,8 +157,7 @@ const ProductBigCard = ({
           </div>
 
           <div className="types">
-            {image1 !== resolveProductPhoto(null) && product.productLimited === true && <span>Listed as limited</span>}
-            {image1 !== resolveProductPhoto(null) && product.productBarter === true && <span>Barter listed</span>}
+            {listingOptions(product).map(option => <Typography key={option} variant="caption" display="block">{option}</Typography>)}
           </div>
         </div>
       </div>

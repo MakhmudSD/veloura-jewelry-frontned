@@ -1,3 +1,4 @@
+import { listingOptions } from '../../libs/catalog/listingPresentation';
 import Head from 'next/head';
 import React, { ChangeEvent, useEffect, useState } from 'react';
 import { Box, Button, CircularProgress, Divider, IconButton, Stack, Typography } from '@mui/material';
@@ -14,7 +15,7 @@ import { useRouter } from 'next/router';
 import { Product } from '../../libs/types/product/product';
 import moment from 'moment';
 import { formatterStr, likeTargetProductHandler } from '../../libs/utils';
-import { productWeight, resolveProductPhoto, ringSize } from '../../libs/config';
+import { productWeight, resolveProductPhoto, productPhotoAlt, productPhotoError, ringSize } from '../../libs/config';
 import { basketItemsVar, setBasketItems, userVar } from '../../apollo/store';
 import { CommentInput, CommentsInquiry } from '../../libs/types/comment/comment.input';
 import { Comment } from '../../libs/types/comment/comment';
@@ -330,11 +331,12 @@ const ProductDetail: NextPage = ({ initialComment, initialInput, ...props }: any
 	}
 	if (device === 'mobile') {
 		return <Stack spacing={2} sx={{ p: 2 }}><Head><title>{product.productTitle} | Veloura</title></Head>
-			<Box component="img" src={resolveProductPhoto(slideImage || product.productImages?.[0])} alt={product.productTitle} sx={{ width: '100%', maxHeight: 400, objectFit: 'contain' }}/>
+			<Box component="img" src={resolveProductPhoto(slideImage || product.productImages?.[0])} alt={productPhotoAlt(product.productTitle, slideImage || product.productImages?.[0])} onError={e => productPhotoError(e, product.productTitle)} sx={{ width: '100%', maxHeight: 400, objectFit: 'contain' }}/>
 			<Typography variant="h5">{product.productTitle}</Typography>
 			<Typography>₩{product.productPrice.toLocaleString()}</Typography>
 			<Typography>{product.productDesc || 'No description provided.'}</Typography>
 			<Typography>Available stock: {availableStock(product)} units (excluding reserved units)</Typography>
+			{listingOptions(product).map(option => <Typography key={option} variant="caption">{option}</Typography>)}
 			<Button variant="contained" disabled={availableStock(product)===0} onClick={handleAddClick}>Add to cart</Button>
 			<Button onClick={() => router.push('/checkout')}>View demo checkout</Button>
 			<Button onClick={() => router.push('/product')}>Back to products</Button>
@@ -355,7 +357,7 @@ const ProductDetail: NextPage = ({ initialComment, initialInput, ...props }: any
 											onClick={() => changeImageHandler(subImg)}
 											key={subImg}
 										>
-											<img src={imagePath} alt={`sub-image-${idx}`} />
+											<img src={imagePath} alt={productPhotoAlt(product.productTitle + " image " + (idx+1), subImg)} onError={e => productPhotoError(e, product.productTitle)} />
 										</Stack>
 									);
 								})}
@@ -365,7 +367,8 @@ const ProductDetail: NextPage = ({ initialComment, initialInput, ...props }: any
 							<Stack className={'main-image'}>
 								<img
 									src={resolveProductPhoto(slideImage)}
-									alt={product.productTitle}
+									alt={productPhotoAlt(product.productTitle, slideImage)}
+								onError={e => productPhotoError(e, product.productTitle)}
 								/>
 							</Stack>
 						</Stack>
@@ -428,8 +431,7 @@ const ProductDetail: NextPage = ({ initialComment, initialInput, ...props }: any
 								</div>
 								<div className="info-item-options">
 									<img src="/img/icons/options.png" alt="" />
-									{resolveProductPhoto(product.productImages?.[0]) !== resolveProductPhoto(null) && product.productLimited === true && <span>Listed as limited</span>}
-{resolveProductPhoto(product.productImages?.[0]) !== resolveProductPhoto(null) && product.productBarter === true && <span>Barter listed</span>}
+									{listingOptions(product).map(option => <Typography key={option} variant="caption" display="block">{option}</Typography>)}
 								</div>
 							</Box>
 

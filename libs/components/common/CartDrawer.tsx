@@ -1,4 +1,4 @@
-import { resolveProductPhoto } from '../../config';
+import { resolveProductPhoto, productPhotoAlt, productPhotoError } from '../../config';
 // components/common/CartDrawer.tsx
 import React from 'react';
 import { Box, Button, Drawer, IconButton, Stack, Typography } from '@mui/material';
@@ -69,7 +69,7 @@ const CartDrawer = ({ open, onClose }: CartDrawerProps) => {
             >
               <img
                 src={resolveProductPhoto(item.productImages)}
-                alt={item.productTitle}
+                alt={productPhotoAlt(item.productTitle, item.productImages)} onError={e => productPhotoError(e, item.productTitle)}
                 style={{
                   width: 110,
                   height: 110,

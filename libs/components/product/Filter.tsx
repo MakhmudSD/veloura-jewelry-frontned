@@ -28,8 +28,8 @@ const Filter = (props: FilterType) => {
 	const [searchText, setSearchText] = useState('');
 
 	const friendlyNames: Record<string, string> = {
-		productLimited: 'Limited Edition',
-		productBarter: 'Barter',
+		productLimited: 'Listed as limited (unverified)',
+		productBarter: 'Barter listed (unverified)',
 	};
 
 

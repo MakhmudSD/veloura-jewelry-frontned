@@ -218,3 +218,37 @@ test('public member queries do not select direct contact details', () => {
   assert.doesNotMatch(publicQueries, /\bmemberPhone\b|\bmemberAddress\b/);
   assert.match(fs.readFileSync('libs/components/mypage/MyProfile.tsx','utf8'), /memberPhone/);
 });
+
+test('listing flags are shown independently of photo availability, with unverified non-rating labels', () => {
+  const { listingOptions } = require('../libs/catalog/listingPresentation.ts');
+  assert.deepEqual(listingOptions({productLimited:false,productBarter:false}),[]);
+  assert.deepEqual(listingOptions({}),[]);
+  assert.deepEqual(listingOptions({productLimited:true,productBarter:true}),['Listing marked limited (unverified)','Barter listed (unverified)']);
+  assert.deepEqual(listingOptions({productLimited:true,productBarter:false}),['Listing marked limited (unverified)']);
+});
+test('owner profile initializes editable private fields from own JWT claims and authenticated mutation documents', () => {
+  const auth = fs.readFileSync('libs/auth/index.ts','utf8');
+  const profile = fs.readFileSync('libs/components/mypage/MyProfile.tsx','utf8');
+  const privateMutations = fs.readFileSync('apollo/user/mutation.ts','utf8');
+  const adminQueries = fs.readFileSync('apollo/admin/query.ts','utf8');
+  assert.match(auth,/memberPhone: claims.memberPhone/);
+  assert.match(auth,/memberAddress: claims.memberAddress/);
+  assert.match(profile,/memberPhone: user.memberPhone/);
+  assert.match(profile,/memberAddress: user.memberAddress/);
+  for(const source of [privateMutations,adminQueries]) {
+    assert.match(source,/\bmemberPhone\b/);
+    assert.match(source,/\bmemberAddress\b/);
+  }
+});
+
+test('unavailable images are described accurately and a failed upload falls back locally', () => {
+  const { productPhotoError, productPhotoAlt, PRODUCT_PHOTO_PLACEHOLDER } = require('../libs/config.ts');
+  assert.equal(productPhotoAlt('Fixture ring','/img/products/mismatched.jpg'),'Photo not available for Fixture ring');
+  assert.equal(productPhotoAlt('Fixture ring','/uploads/product/photo.jpg'),'Fixture ring (listing photo)');
+  const image={src:'/uploads/product/broken.jpg',alt:'Fixture ring',getAttribute(){return this.src}};
+  productPhotoError({currentTarget:image},'Fixture ring');
+  assert.equal(image.src,PRODUCT_PHOTO_PLACEHOLDER);
+  assert.equal(image.alt,'Photo not available for Fixture ring');
+  productPhotoError({currentTarget:image},'Fixture ring'); // no fallback loop
+  assert.equal(image.src,PRODUCT_PHOTO_PLACEHOLDER);
+});
