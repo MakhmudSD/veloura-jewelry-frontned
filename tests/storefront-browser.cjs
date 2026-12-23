@@ -9,7 +9,7 @@ const path = require('node:path');
 const app = 'http://127.0.0.1:3917';
 const api = 'http://127.0.0.1:3999';
 const env = {
-  ...process.env, NEXT_TELEMETRY_DISABLED: '1',
+  ...process.env, TZ: 'UTC', NEXT_TELEMETRY_DISABLED: '1',
   NEXT_PUBLIC_API_URL: api, NEXT_PUBLIC_API_GRAPHQL_URL: api + '/graphql',
   NEXT_PUBLIC_API_WS: 'ws://127.0.0.1:3999/ws',
 };
@@ -302,22 +302,68 @@ async function main() {
     await page.getByText('Synthetic populated store',{exact:true}).first().waitFor({timeout:20000});
     assert.doesNotMatch(await page.locator('body').innerText(), /PRIVATE_FIXTURE_CONTACT|PRIVATE_FIXTURE_ADDRESS|PRIVATE_FIXTURE_FULLNAME/);
     console.log('PASS ordinary store list retains empty stores and public detail hides direct contact/full name');
-    await page.goto(app+'/community/detail?articleCategory=FREE&id='+legacyArticle._id,{waitUntil:'domcontentloaded'});
-    await page.getByText('Synthetic article fixture body',{exact:true}).waitFor({timeout:20000});
-    const articleBodyImages=page.locator('img[alt="Image not available"]');
+    // A different browser timezone makes accidental rendering of "now"
+    // in the pre-rendered shell fail even within the same minute.
+    const detailContext = await browser.newContext({
+      viewport: {width:1440,height:900}, timezoneId:'Pacific/Honolulu',
+    });
+    await routeContext(detailContext);
+    const detailPage = await detailContext.newPage();
+    const detailErrors = [];
+    detailPage.on('pageerror', error => detailErrors.push(error.message));
+    detailPage.on('console', message => {
+      if (message.type() === 'error' && /hydrat|did not match|Minified React error #(418|423|425)\b/i.test(message.text())) {
+        detailErrors.push(message.text());
+      }
+    });
+    await detailPage.goto(app+'/community/detail?articleCategory=FREE&id='+legacyArticle._id,{waitUntil:'domcontentloaded'});
+    await detailPage.getByText('Synthetic article fixture body',{exact:true}).waitFor({timeout:20000});
+    const articleBodyImages=detailPage.locator('img[alt="Image not available"]');
     await articleBodyImages.first().waitFor({timeout:10000});
     assert.equal(await articleBodyImages.first().getAttribute('src'),'/img/media-unavailable.svg');
     await articleBodyImages.first().evaluate(img=>img.decode());
+    assert.equal(await detailPage.getByRole('tab',{name:'Free Board'}).getAttribute('aria-selected'),'true');
+    assert.deepEqual(detailErrors, [], 'direct article navigation has no hydration or runtime errors');
+    const staticDetail = await fetch(app + '/community/detail?articleCategory=FREE&id='+legacyArticle._id);
+    assert.equal(staticDetail.status, 200);
+    assert.doesNotMatch(await staticDetail.text(), /<time\b[^>]*class="time-added"/i, 'static shell does not invent an article timestamp');
+    assert.equal(await detailPage.locator('time.time-added').first().innerText(), '30.11.26 14:00', 'loaded article shows its real timestamp in the browser timezone');
     console.log('PASS untrusted article HTML cannot request external images');
-    await page.goto(app+'/community/detail?articleCategory=FREE&id='+validArticle._id,{waitUntil:'domcontentloaded'});
-    await page.getByText('Synthetic markdown fixture',{exact:true}).waitFor({timeout:20000});
-    const markdownFallback=page.locator('img[alt="Image not available"]').first();
+    await detailPage.goto(app+'/community/detail?articleCategory=FREE&id='+validArticle._id,{waitUntil:'domcontentloaded'});
+    await detailPage.getByText('Synthetic markdown fixture',{exact:true}).waitFor({timeout:20000});
+    const markdownFallback=detailPage.locator('img[alt="Image not available"]').first();
     await markdownFallback.waitFor({timeout:15000});
     assert.equal(await markdownFallback.getAttribute('src'),'/img/media-unavailable.svg');
-    const markdownUpload=page.locator('img[alt="Uploaded image"]').first();
+    const markdownUpload=detailPage.locator('img[alt="Uploaded image"]').first();
     await markdownUpload.waitFor({timeout:10000});await markdownUpload.evaluate(img=>img.decode());
     assert.equal(await markdownUpload.getAttribute('src'),api+'/uploads/article/22222222-2222-4222-8222-222222222222.png');
     console.log('PASS untrusted Markdown media uses the same local fallback and genuine upload resolver');
+    let invalidArticleReads = 0;
+    detailPage.on('request', request => {
+      if (request.url() !== api + '/graphql' || request.method() !== 'POST') return;
+      if (['GetBoardArticle','GetComments'].includes(request.postDataJSON()?.operationName)) invalidArticleReads++;
+    });
+    for (const invalidQuery of ['', '?articleCategory=FREE&id=first&id=second']) {
+      detailErrors.length = 0;
+      await detailPage.goto(app + '/community/detail' + invalidQuery, {waitUntil:'domcontentloaded'});
+      await detailPage.getByRole('status').filter({hasText:'No article selected.'}).waitFor({timeout:10000});
+      assert.equal(await detailPage.locator('time.time-added').count(), 0);
+      assert.equal(await detailPage.getByPlaceholder('Leave a comment').count(), 0);
+      assert.deepEqual(detailErrors, [], 'no hydration errors without a usable article id');
+    }
+    assert.equal(invalidArticleReads, 0, 'missing or duplicate query id never loads article or comments');
+    await detailPage.goto(app+'/community?articleCategory=FREE',{waitUntil:'domcontentloaded'});
+    const card = detailPage.getByText(legacyArticle.articleTitle,{exact:true}).first();
+    await card.waitFor({timeout:20000});
+    detailErrors.length = 0;
+    await detailPage.evaluate(() => { window.__velouraClientNav = true; });
+    await card.click();
+    await detailPage.waitForURL(url => url.pathname === '/community/detail');
+    await detailPage.getByText('Synthetic article fixture body',{exact:true}).waitFor({timeout:20000});
+    assert.equal(await detailPage.evaluate(() => window.__velouraClientNav), true, 'card uses client-side navigation');
+    assert.deepEqual(detailErrors, [], 'both direct and in-app article navigation stay error-free');
+    await detailContext.close();
+    console.log('PASS guest article opens directly and from the community board without hydration or runtime errors');
     await mobilePage.goto(app+'/cs?tab=notice',{waitUntil:'domcontentloaded'});
     await mobilePage.getByRole('button',{name:'Synthetic notice'}).click({timeout:20000});
     await mobilePage.getByText('Safe notice fixture',{exact:true}).waitFor({timeout:10000});
