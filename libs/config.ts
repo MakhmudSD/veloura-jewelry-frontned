@@ -88,20 +88,21 @@ export const PUBLIC_MEDIA_PLACEHOLDER = '/img/media-unavailable.svg';
 export type PublicUploadKind = 'member' | 'article' | 'product';
 
 /** Public data may reference only actual upload paths on the configured API.
- * Match the backend upload targets/extensions, never concatenate arbitrary URLs.
+ * Match the backend UUIDv4 filenames, upload targets/extensions, never concatenate arbitrary URLs.
  * Validate the raw path before URL parsing can normalize traversal or separators. */
 export function resolvePublicUpload(path?: string | null, kind?: PublicUploadKind): string | null {
   if (typeof path !== 'string') return null;
   const value = path.trim();
   if (!value || /[\s%?#\\]/.test(value) || value.startsWith('//')) return null;
   try {
+    if (!/^https?:\/\//i.test(REACT_APP_API_URL)) return null;
     const api = new URL(REACT_APP_API_URL);
-    if (!['http:', 'https:'].includes(api.protocol) || api.username || api.password) return null;
+    if (!['http:', 'https:'].includes(api.protocol) || api.username || api.password || api.search || api.hash || api.pathname !== '/') return null;
     const absolute = /^https?:\/\//i.test(value);
     const rawPath = absolute
       ? (value.startsWith(api.origin + '/') ? value.slice(api.origin.length) : '')
       : '/' + value.replace(/^\//, '');
-    const match = /^\/uploads\/(member|article|product)\/[a-zA-Z0-9][a-zA-Z0-9._-]*\.(?:png|jpe?g|webp)$/i.exec(rawPath);
+    const match = /^\/uploads\/(member|article|product)\/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.(?:png|jpe?g|webp)$/i.exec(rawPath);
     if (!match || !['member', 'article', 'product'].includes(match[1]) || (kind && match[1] !== kind) || rawPath.includes('..')) return null;
     return api.origin + rawPath;
   } catch { return null; }

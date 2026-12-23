@@ -48,7 +48,7 @@ const StoreCard = (props: StoreCardProps) => {
 		return (
 			<Stack className="top-store-card">
 				<Stack className="store-image-container">
-					<img src={imagePath} alt={store.memberNick} />
+					<img src={imagePath} alt={publicMediaAlt(store.memberNick, store.memberImage, "member")} onError={e => publicMediaError(e, store.memberNick)} />
 				</Stack>
 
 				<Stack className="top-store-card-down">

@@ -34,12 +34,13 @@ const storeFixture = {
   deletedAt:null,createdAt:'2026-12-01T00:00:00Z',updatedAt:'2026-12-01T00:00:00Z',meLiked:[],meFollowed:[],
   memberPhone:'PRIVATE_FIXTURE_CONTACT',memberAddress:'PRIVATE_FIXTURE_ADDRESS',
 };
-const emptyStoreFixture={...storeFixture,_id:'000000000000000000000003',memberNick:'Synthetic empty store',memberFullName:'Synthetic empty store',memberProducts:0,memberImage:'/uploads/member/fixture-avatar.png'};
-const relatedProduct={...product,_id:'000000000000000000000004',productTitle:'Synthetic related necklace',productCategory:'NECKLACE',productImages:['/uploads/product/fixture-product.png']};
+const emptyStoreFixture={...storeFixture,_id:'000000000000000000000003',memberNick:'Synthetic empty store',memberFullName:'Synthetic empty store',memberProducts:0,memberImage:'/uploads/member/11111111-1111-4111-8111-111111111111.png'};
+const missingStoreFixture={...storeFixture,_id:'000000000000000000000005',memberNick:'Synthetic missing store',memberFullName:'Synthetic missing store',memberImage:'/uploads/member/55555555-5555-4555-8555-555555555555.png'};
+const relatedProduct={...product,_id:'000000000000000000000004',productTitle:'Synthetic related necklace',productCategory:'NECKLACE',productImages:['/uploads/product/44444444-4444-4444-8444-444444444444.png']};
 const counter = [{ __typename: 'TotalCounter', total: 1 }];
-const legacyArticle={__typename:'BoardArticle',_id:'fixture-article-legacy',articleCategory:'FREE',articleStatus:'ACTIVE',articleTitle:'Synthetic legacy article',articleContent:'<p>Synthetic article fixture body</p><img src="https://external.invalid/tracker.png" srcset="https://external.invalid/alternate.png 2x" style="background:url(https://external.invalid/background.png)"><img src="/uploads/article/fixture-article.png">',articleImage:'/img/products/cartier-demo.jpg',articleViews:0,articleLikes:0,articleComments:0,memberId:storeFixture._id,memberData:storeFixture,createdAt:'2026-12-01T00:00:00Z',updatedAt:'2026-12-01T00:00:00Z',meLiked:[]};
-const validArticle={...legacyArticle,_id:'fixture-article-valid',articleTitle:'Synthetic valid article',articleImage:'/uploads/article/fixture-article.png',articleContent:'Synthetic markdown fixture\n\n![Remote image](https://external.invalid/markdown.png)\n\n![Uploaded image](/uploads/article/fixture-article.png)'};
-const missingArticle={...legacyArticle,_id:'fixture-article-missing',articleTitle:'Synthetic missing article',articleImage:'/uploads/article/fixture-missing.png'};
+const legacyArticle={__typename:'BoardArticle',_id:'fixture-article-legacy',articleCategory:'FREE',articleStatus:'ACTIVE',articleTitle:'Synthetic legacy article',articleContent:'<p>Synthetic article fixture body</p><img src="https://external.invalid/tracker.png" srcset="https://external.invalid/alternate.png 2x" style="background:url(https://external.invalid/background.png)"><img src="/uploads/article/22222222-2222-4222-8222-222222222222.png">',articleImage:'/img/products/cartier-demo.jpg',articleViews:0,articleLikes:0,articleComments:0,memberId:storeFixture._id,memberData:storeFixture,createdAt:'2026-12-01T00:00:00Z',updatedAt:'2026-12-01T00:00:00Z',meLiked:[]};
+const validArticle={...legacyArticle,_id:'fixture-article-valid',articleTitle:'Synthetic valid article',articleImage:'/uploads/article/22222222-2222-4222-8222-222222222222.png',articleContent:'Synthetic markdown fixture\n\n![Remote image](https://external.invalid/markdown.png)\n\n![Uploaded image](/uploads/article/22222222-2222-4222-8222-222222222222.png)'};
+const missingArticle={...legacyArticle,_id:'fixture-article-missing',articleTitle:'Synthetic missing article',articleImage:'/uploads/article/33333333-3333-4333-8333-333333333333.png'};
 const tinyPng=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGO4dXjSfwAH2QMvAxjsIQAAAABJRU5ErkJggg==','base64');
 
 
@@ -75,8 +76,8 @@ async function main() {
         if(mode==='guest' && req.resourceType()==='image' && (/undefined\/|https?:\/|\/img\/products\//.test(url.pathname))) malformedImageRequests.push(url.pathname);
         if (url.hostname !== '127.0.0.1') { external++; return route.abort(); }
         if (url.port === '3999') {
-          if(['/uploads/member/fixture-avatar.png','/uploads/article/fixture-article.png','/uploads/product/fixture-product.png'].includes(url.pathname)) return route.fulfill({status:200,contentType:'image/png',body:tinyPng});
-          if(url.pathname==='/uploads/article/fixture-missing.png'){missingUploadRequests++;return route.fulfill({status:404});}
+          if(['/uploads/member/11111111-1111-4111-8111-111111111111.png','/uploads/article/22222222-2222-4222-8222-222222222222.png','/uploads/product/44444444-4444-4444-8444-444444444444.png'].includes(url.pathname)) return route.fulfill({status:200,contentType:'image/png',body:tinyPng});
+          if(['/uploads/article/33333333-3333-4333-8333-333333333333.png','/uploads/member/55555555-5555-4555-8555-555555555555.png'].includes(url.pathname)){missingUploadRequests++;return route.fulfill({status:404});}
           if (url.pathname === '/img/products/fixture.svg') return route.fulfill({ status: 200, contentType:'image/svg+xml', body:'<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10" fill="gold"/></svg>' });
           if (url.pathname !== '/graphql') return route.fulfill({ status: 404 });
           if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'POST, OPTIONS' } });
@@ -150,7 +151,7 @@ async function main() {
             data = { data: { getBoardArticles: { __typename: 'BoardArticles', list: [legacyArticle,validArticle,missingArticle], metaCounter: [{ total: 3 }] } } };
           } else if (body?.operationName === 'GetBoardArticle') data={data:{getBoardArticle:body.variables?.input===validArticle._id?validArticle:legacyArticle}};
           else if (body?.operationName === 'GetMember') data={data:{getMember:storeFixture}};
-          else data = { data: { getStores: { __typename: 'Members', list: [storeFixture,emptyStoreFixture], metaCounter: [{ total: 2 }] } } };
+          else data = { data: { getStores: { __typename: 'Members', list: [storeFixture,emptyStoreFixture,missingStoreFixture], metaCounter: [{ total: 3 }] } } };
           return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(data) });
         }
         if (url.port !== '3917') { external++; return route.abort(); }
@@ -224,7 +225,7 @@ async function main() {
     await mobilePage.getByRole('button',{name:'Synthetic related necklace'}).click();
     const genuinePhoto=mobilePage.locator('img[alt="Synthetic related necklace (listing photo)"]').first();
     await genuinePhoto.waitFor({timeout:20000});
-    assert.equal(await genuinePhoto.getAttribute('src'),api+'/uploads/product/fixture-product.png');
+    assert.equal(await genuinePhoto.getAttribute('src'),api+'/uploads/product/44444444-4444-4444-8444-444444444444.png');
     await genuinePhoto.evaluate(img=>img.decode());
     assert.ok(await genuinePhoto.evaluate(img=>img.naturalWidth>0));
     console.log('PASS genuine backend product upload decodes; legacy seeded photo stays placeholder');
@@ -258,11 +259,15 @@ async function main() {
     await externalAvatar.waitFor({timeout:20000});
     assert.equal(await externalAvatar.getAttribute('src'),'/img/media-unavailable.svg');
     await externalAvatar.evaluate(img=>img.decode());
+    const missingAvatar=page.getByAltText('Image not available for Synthetic missing store',{exact:true}).first();
+    await missingAvatar.waitFor({timeout:20000});
+    assert.equal(await missingAvatar.getAttribute('src'),'/img/media-unavailable.svg');
+    await missingAvatar.evaluate(img=>img.decode());
     const legacyImage=page.getByAltText('Image not available for Synthetic legacy article',{exact:true}).first();
     await legacyImage.waitFor({timeout:20000});await legacyImage.evaluate(img=>img.decode());
     const validImage=page.getByAltText('Synthetic valid article (uploaded image)',{exact:true}).first();
     await validImage.waitFor({timeout:20000});await validImage.evaluate(img=>img.decode());
-    assert.equal(await validImage.getAttribute('src'),api+'/uploads/article/fixture-article.png');
+    assert.equal(await validImage.getAttribute('src'),api+'/uploads/article/22222222-2222-4222-8222-222222222222.png');
     const failedImage=page.getByAltText('Image not available for Synthetic missing article',{exact:true}).first();
     await failedImage.waitFor({timeout:20000});await failedImage.evaluate(img=>img.decode());
     assert.equal(await failedImage.getAttribute('src'),'/img/media-unavailable.svg');
@@ -284,6 +289,9 @@ async function main() {
     await page.getByText('Synthetic empty store',{exact:true}).first().waitFor({timeout:20000});
     const genuineAvatar=page.getByAltText('Synthetic empty store (uploaded image)',{exact:true}).first();
     await genuineAvatar.waitFor({timeout:10000});await genuineAvatar.evaluate(img=>img.decode());
+    const missingStoreCard=page.getByAltText('Image not available for Synthetic missing store',{exact:true}).first();
+    await missingStoreCard.waitFor({timeout:10000});await missingStoreCard.evaluate(img=>img.decode());
+    assert.equal(await missingStoreCard.getAttribute('src'),'/img/media-unavailable.svg');
     assert.doesNotMatch(await page.locator('body').innerText(), /PRIVATE_FIXTURE_CONTACT|PRIVATE_FIXTURE_ADDRESS|PRIVATE_FIXTURE_FULLNAME/);
     await mobilePage.goto(app+'/store',{waitUntil:'domcontentloaded'});
     await mobilePage.getByText('Synthetic empty store',{exact:true}).waitFor({timeout:20000});
@@ -308,7 +316,7 @@ async function main() {
     assert.equal(await markdownFallback.getAttribute('src'),'/img/media-unavailable.svg');
     const markdownUpload=page.locator('img[alt="Uploaded image"]').first();
     await markdownUpload.waitFor({timeout:10000});await markdownUpload.evaluate(img=>img.decode());
-    assert.equal(await markdownUpload.getAttribute('src'),api+'/uploads/article/fixture-article.png');
+    assert.equal(await markdownUpload.getAttribute('src'),api+'/uploads/article/22222222-2222-4222-8222-222222222222.png');
     console.log('PASS untrusted Markdown media uses the same local fallback and genuine upload resolver');
     await mobilePage.goto(app+'/cs?tab=notice',{waitUntil:'domcontentloaded'});
     await mobilePage.getByRole('button',{name:'Synthetic notice'}).click({timeout:20000});
@@ -467,7 +475,7 @@ async function main() {
     assert.equal(external, 0, 'no remote browser requests');
     assert.deepEqual(malformedImageRequests,[],'no malformed legacy image requests');
     assert.ok(publicImage404s.length>0,'valid missing upload exercised');
-    assert.ok(publicImage404s.every(path=>path==='/uploads/article/fixture-missing.png'),'only intentionally missing valid upload may return 404: '+JSON.stringify(publicImage404s));
+    assert.ok(publicImage404s.every(path=>['/uploads/article/33333333-3333-4333-8333-333333333333.png','/uploads/member/55555555-5555-4555-8555-555555555555.png'].includes(path)),'only intentionally missing valid upload may return 404: '+JSON.stringify(publicImage404s));
     console.log(`All UI scenarios passed: ${calls} mocked GraphQL calls, ${mockWrites.length} intercepted fixture mutations, ${writes} unexpected writes, ${ai} AI requests, ${external} remote requests.`);
     await context.close();
     await mobile.close();

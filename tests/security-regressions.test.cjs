@@ -208,8 +208,8 @@ test('unverified seed images and untrusted URLs become a clearly labeled local p
   for (const value of [null, '', '/img/products/pearl-with-chain.jpg', 'img/products/brand.jpg', base + '/img/products/mismatched.jpg', '/img/banner/header1.svg', 'https://external.invalid/uploads/brand.jpg', 'javascript:alert(1)']) {
     assert.equal(resolveProductPhoto(value), PRODUCT_PHOTO_PLACEHOLDER);
   }
-  assert.equal(resolveProductPhoto('/uploads/product/seller.jpg'), base + '/uploads/product/seller.jpg');
-  assert.equal(resolveProductPhoto(base + '/uploads/product/seller.jpg'), base + '/uploads/product/seller.jpg');
+  assert.equal(resolveProductPhoto('/uploads/product/44444444-4444-4444-8444-444444444444.jpg'), base + '/uploads/product/44444444-4444-4444-8444-444444444444.jpg');
+  assert.equal(resolveProductPhoto(base + '/uploads/product/44444444-4444-4444-8444-444444444444.jpg'), base + '/uploads/product/44444444-4444-4444-8444-444444444444.jpg');
   assert.equal(resolveProductPhoto(PRODUCT_PHOTO_PLACEHOLDER), PRODUCT_PHOTO_PLACEHOLDER);
   assert.match(fs.readFileSync('public' + PRODUCT_PHOTO_PLACEHOLDER, 'utf8'), /Photo not available/);
 });
@@ -244,8 +244,8 @@ test('owner profile initializes editable private fields from own JWT claims and 
 test('unavailable images are described accurately and a failed upload falls back locally', () => {
   const { productPhotoError, productPhotoAlt, PRODUCT_PHOTO_PLACEHOLDER } = require('../libs/config.ts');
   assert.equal(productPhotoAlt('Fixture ring','/img/products/mismatched.jpg'),'Photo not available for Fixture ring');
-  assert.equal(productPhotoAlt('Fixture ring','/uploads/product/photo.jpg'),'Fixture ring (listing photo)');
-  const image={src:'/uploads/product/broken.jpg',alt:'Fixture ring',getAttribute(){return this.src}};
+  assert.equal(productPhotoAlt('Fixture ring','/uploads/product/44444444-4444-4444-8444-444444444444.jpg'),'Fixture ring (listing photo)');
+  const image={src:'/uploads/product/55555555-5555-4555-8555-555555555555.jpg',alt:'Fixture ring',getAttribute(){return this.src}};
   productPhotoError({currentTarget:image},'Fixture ring');
   assert.equal(image.src,PRODUCT_PHOTO_PLACEHOLDER);
   assert.equal(image.alt,'Photo not available for Fixture ring');
@@ -265,31 +265,40 @@ test('ring requests require an explicit valid size rather than an invented defau
 test('public media resolver only permits real backend upload paths and never malformed, remote or cross-kind data', () => {
   const { resolvePublicUpload, resolvePublicMedia, resolveProductPhoto, PUBLIC_MEDIA_PLACEHOLDER, PRODUCT_PHOTO_PLACEHOLDER, REACT_APP_API_URL } = require('../libs/config.ts');
   const base = new URL(REACT_APP_API_URL).origin;
-  for(const raw of [undefined,null,'','undefined/https://external.invalid/p.png','https:/external.invalid/p.png','https://external.invalid/uploads/member/portrait.png','//external.invalid/uploads/member/portrait.png','/undefined/img/products/cartier.jpg','/img/products/cartier.jpg','/img/banner/header1.svg','/uploads/member/../secret.png','/uploads/member/%2e%2e/secret.png','/uploads/MEMBER/photo.png','/uploads/member/photo.png?token=fixture','/uploads/member/photo.php','/uploads/unknown/photo.png','javascript:alert(1)','data:image/png;base64,abc','/uploads/member/x\\photo.png',base+'/uploads/member/photo.png#x',base+'.external.invalid/uploads/member/photo.png']) {
+  for(const raw of [undefined,null,'','/uploads/member/unknown.png','undefined/https://external.invalid/p.png','https:/external.invalid/p.png','https://external.invalid/uploads/member/11111111-1111-4111-8111-111111111111.png','//external.invalid/uploads/member/11111111-1111-4111-8111-111111111111.png','/undefined/img/products/cartier.jpg','/img/products/cartier.jpg','/img/banner/header1.svg','/uploads/member/../secret.png','/uploads/member/%2e%2e/secret.png','/uploads/MEMBER/photo.png','/uploads/member/11111111-1111-4111-8111-111111111111.png?token=fixture','/uploads/member/photo.php','/uploads/unknown/photo.png','javascript:alert(1)','data:image/png;base64,abc','/uploads/member/x\\photo.png',base+'/uploads/member/11111111-1111-4111-8111-111111111111.png#x',base+'.external.invalid/uploads/member/11111111-1111-4111-8111-111111111111.png']) {
     assert.equal(resolvePublicMedia(raw),PUBLIC_MEDIA_PLACEHOLDER, 'unsafe or unknown image must not be requested');
   }
-  assert.equal(resolvePublicMedia('uploads/member/portrait.png','member'),base+'/uploads/member/portrait.png');
-  assert.equal(resolvePublicMedia(base+'/uploads/article/photo.webp','article'),base+'/uploads/article/photo.webp');
-  assert.equal(resolvePublicMedia('/uploads/article/photo.jpeg','member'),PUBLIC_MEDIA_PLACEHOLDER);
-  assert.equal(resolveProductPhoto('/uploads/member/avatar.jpg'),PRODUCT_PHOTO_PLACEHOLDER);
-  assert.equal(resolveProductPhoto('/uploads/product/actual.jpg'),base+'/uploads/product/actual.jpg');
+  assert.equal(resolvePublicMedia('uploads/member/11111111-1111-4111-8111-111111111111.png','member'),base+'/uploads/member/11111111-1111-4111-8111-111111111111.png');
+  assert.equal(resolvePublicMedia(base+'/uploads/article/22222222-2222-4222-8222-222222222222.webp','article'),base+'/uploads/article/22222222-2222-4222-8222-222222222222.webp');
+  assert.equal(resolvePublicMedia('/uploads/member/11111111-1111-4111-8111-111111111111.JPEG','member'),base+'/uploads/member/11111111-1111-4111-8111-111111111111.JPEG');
+  assert.equal(resolvePublicMedia('/uploads/article/22222222-2222-4222-8222-222222222222.jpeg','member'),PUBLIC_MEDIA_PLACEHOLDER);
+  assert.equal(resolveProductPhoto('/uploads/member/11111111-1111-4111-8111-111111111111.jpg'),PRODUCT_PHOTO_PLACEHOLDER);
+  assert.equal(resolveProductPhoto('/uploads/product/44444444-4444-4444-8444-444444444444.jpg'),base+'/uploads/product/44444444-4444-4444-8444-444444444444.jpg');
   assert.match(fs.readFileSync('public'+PUBLIC_MEDIA_PLACEHOLDER,'utf8'),/Image not available/);
 });
 test('public media resolution remains safe when both API env overrides are absent', () => {
   const { execFileSync } = require('node:child_process');
-  const output=execFileSync(process.execPath,['-e', "require('./tests/register-typescript.cjs'); const c=require('./libs/config.ts'); process.stdout.write(JSON.stringify([c.resolvePublicMedia('/uploads/member/photo.png','member'),c.resolvePublicMedia('https://external.invalid/uploads/member/photo.png','member')]))"], {env:{...process.env,REACT_APP_API_URL:'',NEXT_PUBLIC_API_URL:'',NODE_ENV:'production'},encoding:'utf8'});
-  assert.deepEqual(JSON.parse(output),['https://veloura-api-rpx7.onrender.com/uploads/member/photo.png','/img/media-unavailable.svg']);
-  const invalid=execFileSync(process.execPath,['-e', "require('./tests/register-typescript.cjs'); const c=require('./libs/config.ts'); process.stdout.write(c.resolvePublicMedia('/uploads/member/photo.png','member'))"], {env:{...process.env,REACT_APP_API_URL:'undefined',NEXT_PUBLIC_API_URL:'',NODE_ENV:'production'},encoding:'utf8'});
+  const output=execFileSync(process.execPath,['-e', "require('./tests/register-typescript.cjs'); const c=require('./libs/config.ts'); process.stdout.write(JSON.stringify([c.resolvePublicMedia('/uploads/member/11111111-1111-4111-8111-111111111111.png','member'),c.resolvePublicMedia('https://external.invalid/uploads/member/11111111-1111-4111-8111-111111111111.png','member')]))"], {env:{...process.env,REACT_APP_API_URL:'',NEXT_PUBLIC_API_URL:'',NODE_ENV:'production'},encoding:'utf8'});
+  assert.deepEqual(JSON.parse(output),['https://veloura-api-rpx7.onrender.com/uploads/member/11111111-1111-4111-8111-111111111111.png','/img/media-unavailable.svg']);
+  const invalid=execFileSync(process.execPath,['-e', "require('./tests/register-typescript.cjs'); const c=require('./libs/config.ts'); process.stdout.write(c.resolvePublicMedia('/uploads/member/11111111-1111-4111-8111-111111111111.png','member'))"], {env:{...process.env,REACT_APP_API_URL:'undefined',NEXT_PUBLIC_API_URL:'',NODE_ENV:'production'},encoding:'utf8'});
   assert.equal(invalid,'/img/media-unavailable.svg');
 });
 test('failed public image falls back only once; valid and invalid image descriptions remain honest', () => {
   const { publicMediaError, publicMediaAlt, PUBLIC_MEDIA_PLACEHOLDER }=require('../libs/config.ts');
-  const image={_src:'/uploads/member/missing.png',alt:'Synthetic store',assignments:0,getAttribute(){return this._src},set src(v){this.assignments++;this._src=v},get src(){return this._src},removeAttribute(){}};
+  const image={_src:'/uploads/member/33333333-3333-4333-8333-333333333333.png',alt:'Synthetic store',assignments:0,getAttribute(){return this._src},set src(v){this.assignments++;this._src=v},get src(){return this._src},removeAttribute(){}};
   publicMediaError({currentTarget:image},'Synthetic store');
   publicMediaError({currentTarget:image},'Synthetic store');
   assert.equal(image.src,PUBLIC_MEDIA_PLACEHOLDER);
   assert.equal(image.assignments,1);
   assert.equal(image.alt,'Image not available for Synthetic store');
   assert.equal(publicMediaAlt('Synthetic store','https://example.invalid/image.jpg','member'),'Image not available for Synthetic store');
-  assert.equal(publicMediaAlt('Synthetic store','/uploads/member/photo.png','member'),'Synthetic store (uploaded image)');
+  assert.equal(publicMediaAlt('Synthetic store','/uploads/member/11111111-1111-4111-8111-111111111111.png','member'),'Synthetic store (uploaded image)');
+});
+
+test('public store card markup uses both truthful alt and one-shot failed-load handler', () => {
+  for(const [file,count] of [['libs/components/homepage/TopStoreCard.tsx',2],['libs/components/common/StoreCard.tsx',1]]) {
+    const source=fs.readFileSync(file,'utf8');
+    assert.equal((source.match(/alt=\{publicMediaAlt\(store.memberNick, store.memberImage/g)||[]).length,count);
+    assert.equal((source.match(/onError=\{e => publicMediaError\(e, store.memberNick\)\}/g)||[]).length,count);
+  }
 });
