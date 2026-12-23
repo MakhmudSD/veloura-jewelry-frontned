@@ -338,7 +338,8 @@ const ProductDetail: NextPage = ({ initialComment, initialInput, ...props }: any
 			<Typography>Available stock: {availableStock(product)} units (excluding reserved units)</Typography>
 			{listingOptions(product).map(option => <Typography key={option} variant="caption">{option}</Typography>)}
 			{isRingCategory && <Stack spacing={1}>
-              <Typography>Requested size (confirm sizing and availability with the store)</Typography>
+              <Typography>Requested ring size</Typography>
+              <Typography variant="caption">Size is not sent with the order request yet. Mention your requested size and confirm availability via in-app inquiry.</Typography>
               <select aria-label="Requested ring size" value={selectedRingSize} onChange={e=>setSelectedRingSize(e.target.value)}>
                 <option value="">Choose a size</option>{ringSize.filter(size=>size>0).map(size=><option key={size} value={size}>{size}</option>)}
               </select>
@@ -421,7 +422,7 @@ const ProductDetail: NextPage = ({ initialComment, initialInput, ...props }: any
 											</option>
 										))}
 									</select>
-<Typography variant="caption">Confirm sizing and availability with the store.</Typography>
+									<Typography variant="caption">Size is not sent with the order request yet. Mention your requested size and confirm availability via in-app inquiry.</Typography>
 								</Box>
 							)}
 

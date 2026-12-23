@@ -195,6 +195,7 @@ async function main() {
     await mobilePage.getByText('Synthetic ring', {exact:true}).first().waitFor({timeout:20000});
     await mobilePage.getByRole('button', {name:'Add to cart'}).first().waitFor({timeout:10000});
     assert.equal(await mobilePage.getByLabel('Requested ring size').inputValue(),'');
+    await mobilePage.getByText('Size is not sent with the order request yet. Mention your requested size and confirm availability via in-app inquiry.',{exact:true}).waitFor({timeout:10000});
     await mobilePage.getByRole('button',{name:'Seller: View store'}).waitFor({timeout:10000});
     await mobilePage.getByRole('heading',{name:'Comments'}).waitFor({timeout:10000});
     await mobilePage.getByText('No comments yet.',{exact:true}).waitFor({timeout:10000});
@@ -284,6 +285,7 @@ async function main() {
     const sizeSelector=ownerPage.getByLabel('Requested ring size');
     await sizeSelector.waitFor({timeout:20000});
     assert.equal(await sizeSelector.inputValue(),'');
+    await ownerPage.getByText('Size is not sent with the order request yet. Mention your requested size and confirm availability via in-app inquiry.',{exact:true}).waitFor({timeout:10000});
     await ownerPage.getByRole('button',{name:'Add to Cart',exact:true}).click();
     await ownerPage.getByText('Choose your requested ring size before adding to the cart.',{exact:true}).waitFor({timeout:10000});
     assert.deepEqual(await ownerPage.evaluate(()=>JSON.parse(localStorage.getItem('velouraCart')||'[]')),[]);
