@@ -201,3 +201,20 @@ test('seller must enter stock explicitly; zero is valid but empty/fractional/ove
  assert.equal(validAvailableStockInput(0),true);assert.equal(validAvailableStockInput(15),true);
  for(const bad of [undefined,null,'', '0', -1,1.5,Infinity,NaN,2147483648])assert.equal(validAvailableStockInput(bad),false);
 });
+
+test('unverified seed images and untrusted URLs become a clearly labeled local placeholder; uploads are preserved', () => {
+  const { resolveProductPhoto, PRODUCT_PHOTO_PLACEHOLDER, REACT_APP_API_URL } = require('../libs/config.ts');
+  const base = REACT_APP_API_URL.replace(/\/+$/, '');
+  for (const value of [null, '', '/img/products/pearl-with-chain.jpg', 'img/products/brand.jpg', base + '/img/products/mismatched.jpg', '/img/banner/header1.svg', 'https://external.invalid/uploads/brand.jpg', 'javascript:alert(1)']) {
+    assert.equal(resolveProductPhoto(value), PRODUCT_PHOTO_PLACEHOLDER);
+  }
+  assert.equal(resolveProductPhoto('/uploads/product/seller.jpg'), base + '/uploads/product/seller.jpg');
+  assert.equal(resolveProductPhoto(base + '/uploads/product/seller.jpg'), base + '/uploads/product/seller.jpg');
+  assert.equal(resolveProductPhoto(PRODUCT_PHOTO_PLACEHOLDER), PRODUCT_PHOTO_PLACEHOLDER);
+  assert.match(fs.readFileSync('public' + PRODUCT_PHOTO_PLACEHOLDER, 'utf8'), /Photo not available/);
+});
+test('public member queries do not select direct contact details', () => {
+  const publicQueries = fs.readFileSync('apollo/user/query.ts','utf8');
+  assert.doesNotMatch(publicQueries, /\bmemberPhone\b|\bmemberAddress\b/);
+  assert.match(fs.readFileSync('libs/components/mypage/MyProfile.tsx','utf8'), /memberPhone/);
+});

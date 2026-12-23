@@ -1,3 +1,4 @@
+import { resolveProductPhoto } from '../../config';
 // components/common/CartDrawer.tsx
 import React from 'react';
 import { Box, Button, Drawer, IconButton, Stack, Typography } from '@mui/material';
@@ -67,7 +68,7 @@ const CartDrawer = ({ open, onClose }: CartDrawerProps) => {
               sx={{ mb: 2, pb: 2, borderBottom: '1px solid #e9e1d6' }}
             >
               <img
-                src={item.productImages}
+                src={resolveProductPhoto(item.productImages)}
                 alt={item.productTitle}
                 style={{
                   width: 110,

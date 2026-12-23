@@ -1,6 +1,6 @@
 import { canAddToCart } from '../../checkout/fulfillment';
 import React, { useEffect, useState } from 'react';
-import { Box, IconButton, Rating, Typography } from '@mui/material';
+import { Box, IconButton, Typography } from '@mui/material';
 import FavoriteIcon from '@mui/icons-material/Favorite';
 import FavoriteBorderIcon from '@mui/icons-material/FavoriteBorder';
 import RemoveRedEyeIcon from '@mui/icons-material/RemoveRedEye';
@@ -8,7 +8,7 @@ import { useReactiveVar } from '@apollo/client';
 import { basketItemsVar, setBasketItems, userVar } from '../../../apollo/store';
 import { useRouter } from 'next/router';
 import { Product } from '../../types/product/product';
-import { resolveImageUrl, topProductRank } from '../../config';
+import { resolveProductPhoto } from '../../config';
 import { formatterStr } from '../../utils';
 import useDeviceDetect from '../../hooks/useDeviceDetect';
 import { sweetBasicAlert, sweetMixinErrorAlert } from '../../sweetAlert';
@@ -33,25 +33,9 @@ const ProductBigCard = ({
 
   const [liked, setLiked] = useState(product?.meLiked?.[0]?.myFavorite || false);
   const [glow, setGlow] = useState(false);
-  const [stars, setStars] = useState<number>(0);
 
-  const image1 = product?.productImages?.[0]
-    ? resolveImageUrl(product.productImages[0], '/img/banner/header1.svg')
-    : '/img/banner/header1.svg';
-
-  const image2 = product?.productImages?.[1]
-    ? resolveImageUrl(product.productImages[1], '/img/banner/header1.svg')
-    : image1;
-
-  useEffect(() => {
-    if (product) {
-      const commentCount = product?.productComments || 0;
-      const likeCount = product?.productLikes || 0;
-      const viewCount = product?.productViews || 0;
-      const calculatedStars = Math.min(5, (commentCount + likeCount + viewCount) / 3);
-      setStars(calculatedStars);
-    }
-  }, [product]);
+  const image1 = resolveProductPhoto(product?.productImages?.[0]);
+  const image2 = resolveProductPhoto(product?.productImages?.[1]);
 
   const handleLikeClick = (e: React.MouseEvent, productId: string) => {
     e.preventDefault();
@@ -106,15 +90,6 @@ const ProductBigCard = ({
     router.push({ pathname: '/product/detail', query: { id: productId } });
   };
 
-  const badgeList = [];
-  if (product.productRank > topProductRank)
-    badgeList.push({ label: 'TOP', color: 'black' });
-  if (Date.now() - new Date(product.createdAt).getTime() < 7 * 24 * 60 * 60 * 1000)
-    badgeList.push({ label: 'NEW', color: 'brown' });
-  if (product.productViews > 5) badgeList.push({ label: 'HOT', color: 'black' });
-  if (product.productLikes > 3) badgeList.push({ label: 'BEST', color: 'brown' });
-  const displayedBadges = badgeList.slice(0, 2);
-
   if (device === 'mobile') return <div>Product CARD</div>;
 
   return (
@@ -122,7 +97,7 @@ const ProductBigCard = ({
       {/* IMAGE */}
       <Box className="card-img" onClick={() => pushDetailHandler(product._id)}>
         <img className="main-img" src={image1} alt={product.productTitle} />
-        {product?.productImages?.[1] && (
+        {product?.productImages?.[1] && image2 !== image1 && (
           <img className="hover-img" src={image2} alt={product.productTitle} />
         )}
         {product?.productCategory && (
@@ -167,9 +142,7 @@ const ProductBigCard = ({
           <Typography className="price">₩{formatterStr(product.productPrice)}</Typography>
           <Typography className="title">{product.productTitle}</Typography>
 
-          <Box className="product-stars">
-            <Rating name="read-only" value={stars} readOnly precision={0.5} size="small" />
-          </Box>
+          <Typography variant="body2">{product.productComments || 0} comments</Typography>
 
           <div className="meta">
             <div className="meta-item">
@@ -180,15 +153,11 @@ const ProductBigCard = ({
               <img src="/img/icons/material-icon.png" alt="Material" />
               <span>{product.productMaterial}</span>
             </div>
-            <div className="meta-item">
-              <img src="/img/icons/weight-icon.png" alt="Weight" />
-              <span>{product.productWeightUnit}</span>
-            </div>
           </div>
 
           <div className="types">
-            <span className={product.productLimited ? '' : 'disabled-type'}>Limited</span>
-            <span className={product.productBarter ? '' : 'disabled-type'}>Barter</span>
+            {image1 !== resolveProductPhoto(null) && product.productLimited === true && <span>Listed as limited</span>}
+            {image1 !== resolveProductPhoto(null) && product.productBarter === true && <span>Barter listed</span>}
           </div>
         </div>
       </div>

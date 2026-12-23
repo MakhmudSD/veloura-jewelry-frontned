@@ -36,3 +36,11 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
 
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/deployment) for more details.
+
+### Visitor trust and engineering evidence
+
+The public engineering case study is at `/engineering` (no account, database query or model call required). It explains the demo checkout and inventory lifecycle and distinguishes isolated tests from signed-out production checks.
+
+Legacy seed images under `/img/products/` were assigned independently of product titles, and their usage rights/product correspondence are not established. The storefront therefore shows a neutral, explicitly labeled local photo-unavailable illustration, never an unrelated jewelry or brand image. Same-origin seller uploads remain visible as listing-provided photos, not independently certified. Stock reflects available units; synthetic seed flags and engagement counts are not star ratings or scarcity claims. Weight units and physical store addresses remain unverified. No seed data is rewritten or removed by this change.
+
+The accompanying backend privacy release keeps owner/admin contact data available but redacts public phone/address fields. This UI no longer requests those fields in public queries and is safe before or after backend rollout. Featured stores require a positive product count; ordinary store browsing still includes empty stores.

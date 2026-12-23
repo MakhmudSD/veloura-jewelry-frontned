@@ -1,6 +1,7 @@
 import { NextPage } from 'next';
 import withLayoutMain from '../libs/components/layout/LayoutHome';
-import { Stack } from '@mui/material';
+import { Stack, Button } from '@mui/material';
+import Link from 'next/link';
 import { serverSideTranslations } from 'next-i18next/serverSideTranslations';
 import useDeviceDetect from '../libs/hooks/useDeviceDetect';
 import BrandsSection from '../libs/components/homepage/BrandSection';
@@ -26,6 +27,7 @@ const Home: NextPage<{ isMobile: boolean }> = (props) => {
 
   return (
     <Stack className="home-page">
+      <Button component={Link} href="/engineering" sx={{alignSelf:"center",my:2}}>About this demo · Engineering case study</Button>
       {isMobile ? (
         <>
           <BrandsSection />

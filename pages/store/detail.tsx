@@ -16,7 +16,7 @@ import { ProductsInquiry } from '../../libs/types/product/product.input';
 import { CommentInput, CommentsInquiry } from '../../libs/types/comment/comment.input';
 import { Comment } from '../../libs/types/comment/comment';
 import { CommentGroup } from '../../libs/enums/comment.enum';
-import { REACT_APP_API_URL } from '../../libs/config';
+import { REACT_APP_API_URL, resolveProductPhoto } from '../../libs/config';
 import { serverSideTranslations } from 'next-i18next/serverSideTranslations';
 import { GET_COMMENTS, GET_MEMBER, GET_PRODUCTS } from '../../apollo/user/query';
 import { T } from '../../libs/types/common';
@@ -229,7 +229,20 @@ const StoreDetail: NextPage = ({ initialInput, initialComment, ...props }: any) 
 	};
 
 	if (device === 'mobile') {
-		return <div>STORE DETAIL PAGE MOBILE</div>;
+		return <Stack spacing={2} sx={{p:2}}>
+          {getStoreLoading || !router.isReady ? <Typography role="status">Loading store…</Typography> : getStoreError || !store ? <Typography role="alert">Store unavailable. <Button onClick={() => void getStoreRefetch()}>Try again</Button></Typography> : <>
+            <Typography component="h1" variant="h5">{store.memberNick}</Typography>
+            <Typography>{store.memberDesc || 'No description provided.'}</Typography>
+            <Typography>Contact details not verified. Use the in-app inquiry.</Typography>
+            <Typography component="h2" variant="h6">Products</Typography>
+            {getProductsLoading ? <Typography role="status">Loading products…</Typography> : getProductsError ? <Typography role="alert">Products could not be loaded. <Button onClick={() => void getProductsRefetch()}>Try again</Button></Typography> : storeProducts.length === 0 ? <Typography>No products listed.</Typography> : storeProducts.map(product => <Stack key={product._id} direction="row" spacing={2} alignItems="center">
+              <Box component="img" src={resolveProductPhoto(product.productImages?.[0])} alt={product.productTitle} sx={{width:100,height:100,objectFit:'cover'}}/>
+              <Stack><Typography>{product.productTitle}</Typography><Typography>₩{product.productPrice.toLocaleString()}</Typography><Button onClick={() => router.push({pathname:'/product/detail',query:{id:product._id}})}>View details</Button></Stack>
+            </Stack>)}
+            {productTotal > 0 && <Pagination page={searchFilter.page} count={Math.max(1,Math.ceil(productTotal/searchFilter.limit))} onChange={productPaginationChangeHandler}/>}
+          </>}
+          <Button onClick={() => router.push('/store')}>All stores</Button>
+        </Stack>;
 	} else {
 		return (
 			<Stack className={'store-detail-page'}>
@@ -248,15 +261,12 @@ const StoreDetail: NextPage = ({ initialInput, initialComment, ...props }: any) 
 								onClick={() => redirectToMemberPageHandler(store?._id as string)}
 							>
 								<strong>{store?.memberFullName ?? store?.memberNick}</strong>
-								<div>
-									<img src="/img/icons/call.svg" alt="" />
-									<span>{store?.memberPhone}</span>
-								</div>
+								<div>Contact details not verified</div>
 								<div>
 									<img src="/img/stores/description.png" alt="Description" />
 									<p>
 										{store?.memberDesc ??
-											'Discover timeless luxury with our handcrafted jewelry collections. Each piece is a symbol of elegance and refined artistry.'}
+											'No description provided.'}
 									</p>
 								</div>
 							</Box>

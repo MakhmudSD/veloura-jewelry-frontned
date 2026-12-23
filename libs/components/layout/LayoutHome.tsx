@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import useDeviceDetect from '../../hooks/useDeviceDetect';
 import Head from 'next/head';
 import Top from '../Top';
 import Footer from '../Footer';
@@ -16,7 +17,7 @@ const withLayoutMain = (Component: any) => {
   return (props: any) => {
     const user = useReactiveVar(userVar);
     const { t, i18n } = useTranslation('common');
-    const device = props.isMobile ? 'mobile' : 'desktop';
+    const device = useDeviceDetect();
 
     /** LIFECYCLE **/
     useEffect(() => {

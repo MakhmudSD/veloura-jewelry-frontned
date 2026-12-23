@@ -47,7 +47,7 @@ const TopStores = (props: TopStoresProps) => {
 		notifyOnNetworkStatusChange: true,
 		onCompleted: (data) => {
 			// console.log('✅ getStoresData:', data);
-			setTopStores(data?.getStores?.list ?? []);
+			setTopStores((data?.getStores?.list ?? []).filter((store: Member) => store.memberProducts > 0));
 		},
 		onError: (error) => {
 			console.error('❌ getStoresError:', error);
@@ -108,7 +108,7 @@ const TopStores = (props: TopStoresProps) => {
 									<strong>{t('Loading stores…')}</strong>
 								</Box>
 							</Box>
-						) : !hasData ? (
+						) : getStoresError && !hasData ? (<Box role="alert">Stores could not be loaded. <button onClick={() => void getStoresRefetch()}>Try again</button></Box>) : !hasData ? (
 							<Box className="empty-list">
 								<Box className="empty-list-content">
 									<img src="/img/icons/empty.png" alt="" />
@@ -170,7 +170,9 @@ const TopStores = (props: TopStoresProps) => {
 					</Box>
 
 					<Box className={'card-wrapper'}>
-						{topStores.length === 0 ? (
+						{getStoresLoading && topStores.length === 0 ? (
+<Box role="status">{t("Loading stores…")}</Box>
+) : getStoresError && topStores.length === 0 ? (<Box role="alert">Stores could not be loaded. <button onClick={() => void getStoresRefetch()}>Try again</button></Box>) : topStores.length === 0 ? (
 							<Box className={'empty-list'}>
 								<Box className={'empty-list-content'}>
 									<img src="/img/icons/empty.png" alt="" />

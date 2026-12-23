@@ -18,14 +18,23 @@ const product = {
   __typename: 'Product', _id: id, productCategory: 'RING', productBrand: 'Fixture brand',
   productLocation: 'SEOUL', productStatus: 'AVAILABLE', productMaterial: 'GOLD',
   productGender: 'WOMEN', productTitle: 'Synthetic ring', productPrice: 123456,
-  productSize: 10, productStock: 2, productViews: 0, productLikes: 0,
+  productSize: 10, productStock: 2, productViews: 300, productLikes: 50,
   productComments: 0, productRank: 0, productDesc: 'Synthetic product for QA',
-  productWeightUnit: 1, productBarter: false, productLimited: false,
+  productWeightUnit: 1, productBarter: true, productLimited: true,
   productImages: ['/img/products/fixture.svg'], authorId: '000000000000000000000002',
   memberId: '000000000000000000000002', soldAt: null, deletedAt: null,
   createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z',
   memberData: null, meLiked: [],
 };
+const storeFixture = {
+  __typename:'Member',_id:'000000000000000000000002',memberType:'STORE',memberStatus:'ACTIVE',memberAuthType:'EMAIL',
+  memberNick:'Synthetic populated store',memberFullName:'Synthetic populated store',memberImage:null,
+  memberDesc:'Synthetic shop for QA',memberProducts:1,memberArticles:0,memberFollowers:0,memberFollowings:0,
+  memberPoints:0,memberLikes:0,memberViews:0,memberComments:0,memberRank:0,memberWarnings:0,memberBlocks:0,
+  deletedAt:null,createdAt:'2026-12-01T00:00:00Z',updatedAt:'2026-12-01T00:00:00Z',meLiked:[],meFollowed:[],
+  memberPhone:'PRIVATE_FIXTURE_CONTACT',memberAddress:'PRIVATE_FIXTURE_ADDRESS',
+};
+const emptyStoreFixture={...storeFixture,_id:'000000000000000000000003',memberNick:'Synthetic empty store',memberFullName:'Synthetic empty store',memberProducts:0};
 const counter = [{ __typename: 'TotalCounter', total: 1 }];
 
 async function main() {
@@ -63,6 +72,7 @@ async function main() {
           assert.equal(req.method(), 'POST', 'GraphQL transport uses POST');
           assert.equal((await req.allHeaders())['apollo-require-preflight'], 'true', 'GraphQL CSRF preflight header');
           const body = req.postDataJSON();
+          if (mode === 'guest') assert.doesNotMatch(body.query,/\bmemberPhone\b|\bmemberAddress\b/,'public queries must not request private contact');
           if (mode !== 'admin' && ['GetOrdersByAdmin','GetOrderByAdmin'].includes(body?.operationName)) unauthorizedAdminReads++;
           let data;
           if (body?.operationName === 'CreateOrder' && mode === 'buyer') {
@@ -120,7 +130,8 @@ async function main() {
             data = { data: { getComments: { __typename: 'Comments', list: [], metaCounter: [{ total: 0 }] } } };
           } else if (body?.operationName === 'GetBoardArticles') {
             data = { data: { getBoardArticles: { __typename: 'BoardArticles', list: [], metaCounter: [{ total: 0 }] } } };
-          } else data = { data: { getStores: { __typename: 'Members', list: [], metaCounter: [{ total: 0 }] } } };
+          } else if (body?.operationName === 'GetMember') data={data:{getMember:storeFixture}};
+          else data = { data: { getStores: { __typename: 'Members', list: [storeFixture,emptyStoreFixture], metaCounter: [{ total: 2 }] } } };
           return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(data) });
         }
         if (url.port !== '3917') { external++; return route.abort(); }
@@ -139,7 +150,11 @@ async function main() {
     assert.equal(calls, 2, 'one failed query plus one explicitly requested retry');
     const productImage = page.locator('img[alt="Synthetic ring"]').first();
     await productImage.waitFor();
-    assert.equal(await productImage.getAttribute('src'), api + '/img/products/fixture.svg');
+    assert.equal(await productImage.getAttribute('src'), '/img/product-photo-unavailable.svg');
+    assert.equal(await page.locator('.MuiRating-root').count(),0);
+    assert.equal(await page.locator('.card-config').getByText(/Listed as limited|Limited Edition/).count(),0);
+    assert.equal(await page.locator('.card-config').getByText(/Barter listed|Barter/).count(),0);
+    assert.ok(await page.getByRole('textbox',{name:'Search products'}).evaluate(el=>el.getBoundingClientRect().bottom < innerHeight),'desktop search is above fold');
     await productImage.evaluate(img => img.decode());
     assert.ok(await productImage.evaluate(img => img.naturalWidth > 0));
     console.log('PASS malformed deep link, error state, one retry restores products');
@@ -172,9 +187,38 @@ async function main() {
     await mobilePage.getByText('Synthetic ring', {exact:true}).first().waitFor({timeout:20000});
     await mobilePage.getByRole('button', {name:'Add to cart'}).first().waitFor({timeout:10000});
     console.log('PASS mobile catalog opens product details');
+    assert.equal(await mobilePage.locator('img[alt="Synthetic ring"]').first().getAttribute('src'),'/img/product-photo-unavailable.svg');
+    const narrow = await browser.newContext({viewport:{width:390,height:844}});
+    await routeContext(narrow);
+    const narrowPage = await narrow.newPage();
+    await narrowPage.goto(app+'/product',{waitUntil:'domcontentloaded'});
+    await narrowPage.getByRole('button',{name:'View details'}).first().waitFor({timeout:20000});
+    assert.equal(await narrowPage.evaluate(()=>document.documentElement.scrollWidth),390);
+    await narrowPage.getByRole('button',{name:'View details'}).first().click();
+    await narrowPage.getByRole('button',{name:'Add to cart'}).waitFor({timeout:10000});
+    assert.equal(await narrowPage.evaluate(()=>document.documentElement.scrollWidth),390);
+    await narrow.close();
+    console.log('PASS narrow desktop user-agent follows responsive catalog/detail layout');
     await page.goto(app + '/', { waitUntil: 'domcontentloaded' });
     await page.getByText('Synthetic ring', { exact: true }).first().waitFor({ timeout: 20000 });
-    console.log('PASS homepage loads synthetic catalog on supported framework');
+    await page.getByText('Synthetic populated store',{exact:true}).first().waitFor({timeout:20000});
+    assert.equal(await page.getByText('Synthetic empty store',{exact:true}).count(),0);
+    assert.doesNotMatch(await page.locator('body').innerText(), /PRIVATE_FIXTURE_CONTACT|PRIVATE_FIXTURE_ADDRESS/);
+    await page.getByRole('button',{name:'About this demo · Engineering case study'}).or(page.getByRole('link',{name:'About this demo · Engineering case study'})).waitFor();
+    await page.getByRole('link',{name:'About this demo · Engineering case study'}).click();
+    await page.getByRole('heading',{name:'Evidence and boundaries'}).waitFor();
+    assert.equal(await page.getByText(/No payment is collected/).count(),1);
+    console.log('PASS signed-out engineering case study');
+    console.log('PASS homepage loads synthetic catalog and only populated featured stores');
+    await page.goto(app + '/store',{waitUntil:'domcontentloaded'});
+    await page.getByText('Synthetic empty store',{exact:true}).first().waitFor({timeout:20000});
+    assert.doesNotMatch(await page.locator('body').innerText(), /PRIVATE_FIXTURE_CONTACT|PRIVATE_FIXTURE_ADDRESS/);
+    await mobilePage.goto(app+'/store',{waitUntil:'domcontentloaded'});
+    await mobilePage.getByText('Synthetic empty store',{exact:true}).waitFor({timeout:20000});
+    await mobilePage.getByRole('button',{name:'View Store Info'}).first().click();
+    await mobilePage.getByText('Contact details not verified. Use the in-app inquiry.').waitFor({timeout:20000});
+    assert.doesNotMatch(await mobilePage.locator('body').innerText(), /PRIVATE_FIXTURE_CONTACT|PRIVATE_FIXTURE_ADDRESS/);
+    console.log('PASS ordinary store list retains empty stores and public detail hides direct contact');
     assert.equal(await page.getByText(/100\+ Stores|Curated Scents for Every Mood|Premium Ingredients|1234 Veloura/).count(), 0);
     await page.goto(app + '/cs?tab=contact', {waitUntil:'domcontentloaded'});
     await page.getByText('Sign in with a customer or store account to send an in-app inquiry.', {exact:false}).waitFor({timeout:10000});

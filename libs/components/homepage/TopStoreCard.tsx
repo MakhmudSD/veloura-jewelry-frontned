@@ -105,16 +105,8 @@ const TopStoreCard = (props: TopStoreProps) => {
 
 				<Stack className="top-store-card-down">
 					<Stack className="top-store-card-info">
-						<h1>
-							<img src="/img/stores/address.png" alt="address" />
-							{t(store.memberAddress ?? 'Seoul')}
-						</h1>{' '}
 						<strong>{t(store.memberNick)}</strong>
-						<p>
-							{' '}
-							<img src="/img/stores/contact.png" alt="phone" />
-							{store.memberPhone}
-						</p>
+						<p>Contact details not verified</p>
 					</Stack>
 					<Stack className="top-store-card-middle">
 						<span>{t(store?.memberDesc ?? 'No Description')}</span>

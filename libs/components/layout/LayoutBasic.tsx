@@ -98,7 +98,7 @@ const withLayoutBasic = (Component: any) => {
 			return (
 				<>
 					<Head>
-						<title>Veloura</title>
+						<title>{memoizedValues.title ? memoizedValues.title + ' | Veloura' : 'Veloura'}</title>
 						<meta name={'title'} content={`Veloura`} />
 					</Head>
 					<Stack id="mobile-wrap">
@@ -120,7 +120,7 @@ const withLayoutBasic = (Component: any) => {
 			return (
 				<>
 					<Head>
-						<title>Veloura</title>
+						<title>{memoizedValues.title ? memoizedValues.title + ' | Veloura' : 'Veloura'}</title>
 						<meta name={'title'} content={`Veloura`} />
 					</Head>
 					<Stack id="pc-wrap">
@@ -129,7 +129,7 @@ const withLayoutBasic = (Component: any) => {
 						</Stack>
 
 						<Stack
-							className={`header-basic ${authHeader && 'auth'}`}
+							className={`header-basic ${authHeader && 'auth'} ${router.pathname === '/product' ? 'catalog-header' : ''}`}
 							style={{
 								backgroundImage: `url(${memoizedValues.bgImage})`,
 								backgroundSize: 'cover',

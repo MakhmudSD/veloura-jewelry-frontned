@@ -1,5 +1,6 @@
+import Head from 'next/head';
 import React, { ChangeEvent, useEffect, useState } from 'react';
-import { Box, Button, CircularProgress, Divider, IconButton, Rating, Stack, Typography } from '@mui/material';
+import { Box, Button, CircularProgress, Divider, IconButton, Stack, Typography } from '@mui/material';
 import useDeviceDetect from '../../libs/hooks/useDeviceDetect';
 import withLayoutFull from '../../libs/components/layout/LayoutFull';
 import { NextPage } from 'next';
@@ -13,7 +14,7 @@ import { useRouter } from 'next/router';
 import { Product } from '../../libs/types/product/product';
 import moment from 'moment';
 import { formatterStr, likeTargetProductHandler } from '../../libs/utils';
-import { productWeight, resolveImageUrl, ringSize } from '../../libs/config';
+import { productWeight, resolveProductPhoto, ringSize } from '../../libs/config';
 import { basketItemsVar, setBasketItems, userVar } from '../../apollo/store';
 import { CommentInput, CommentsInquiry } from '../../libs/types/comment/comment.input';
 import { Comment } from '../../libs/types/comment/comment';
@@ -59,7 +60,6 @@ const ProductDetail: NextPage = ({ initialComment, initialInput, ...props }: any
 	const [commentTotal, setCommentTotal] = useState<number>(0);
 	const [liked, setLiked] = useState(product?.meLiked?.[0]?.myFavorite || false);
 	const [glow, setGlow] = useState(false);
-	const [stars, setStars] = useState(0);
 	const [selectedRingSize, setSelectedRingSize] = useState<number>(ringSize[0]);
 	const [quantity, setQuantity] = useState(1);
 
@@ -172,16 +172,6 @@ const ProductDetail: NextPage = ({ initialComment, initialInput, ...props }: any
 		}
 	}, [product, slideImage]);
 
-	useEffect(() => {
-		if (product) {
-			const commentCount = product?.productComments || 0;
-			const likeCount = product?.productLikes || 0;
-			const viewCount = product?.productViews || 0;
-
-			const calculatedStars = Math.min(5, (commentCount + likeCount + viewCount) / 3);
-			setStars(calculatedStars);
-		}
-	}, [product]);
 
 	/** HANDLERS **/
 	const changeImageHandler = (image: string) => {
@@ -252,7 +242,7 @@ const ProductDetail: NextPage = ({ initialComment, initialInput, ...props }: any
 		}
 	};
 
-	const toFullImageUrl = (img: string) => resolveImageUrl(img, '/img/product/bigImage.png');
+	const toFullImageUrl = (img: string) => resolveProductPhoto(img);
 
 	const handleAdd = (
 		id: string,
@@ -293,7 +283,7 @@ const ProductDetail: NextPage = ({ initialComment, initialInput, ...props }: any
 				ringSize:
 					typeof chosenRingSize !== 'undefined' ? (chosenRingSize !== null ? String(chosenRingSize) : null) : null,
 				weight: typeof chosenWeight !== 'undefined' ? (chosenWeight !== null ? String(chosenWeight) : null) : null,
-				memberNick: product?.memberData?.memberNick || '', 
+				memberNick: product?.memberData?.memberNick || '',
 				memberId: product?.memberData?._id || null,
 			});
 		}
@@ -317,7 +307,7 @@ const ProductDetail: NextPage = ({ initialComment, initialInput, ...props }: any
 				slideImage,
 				product.productPrice,
 				isRingCategory ? selectedRingSize ?? null : null,
-				isRingCategory ? selectedWeight ?? null : null, 
+				isRingCategory ? selectedWeight ?? null : null,
 				quantity,
 			);
 		}
@@ -339,11 +329,11 @@ const ProductDetail: NextPage = ({ initialComment, initialInput, ...props }: any
 		</Stack>;
 	}
 	if (device === 'mobile') {
-		return <Stack spacing={2} sx={{ p: 2 }}>
-			<Box component="img" src={resolveImageUrl(slideImage || product.productImages?.[0], '/img/product/bigImage.png')} alt={product.productTitle} sx={{ width: '100%', maxHeight: 400, objectFit: 'contain' }}/>
+		return <Stack spacing={2} sx={{ p: 2 }}><Head><title>{product.productTitle} | Veloura</title></Head>
+			<Box component="img" src={resolveProductPhoto(slideImage || product.productImages?.[0])} alt={product.productTitle} sx={{ width: '100%', maxHeight: 400, objectFit: 'contain' }}/>
 			<Typography variant="h5">{product.productTitle}</Typography>
 			<Typography>₩{product.productPrice.toLocaleString()}</Typography>
-			<Typography>{product.productDesc || 'See product details and contact the store for more information.'}</Typography>
+			<Typography>{product.productDesc || 'No description provided.'}</Typography>
 			<Typography>Available stock: {availableStock(product)} units (excluding reserved units)</Typography>
 			<Button variant="contained" disabled={availableStock(product)===0} onClick={handleAddClick}>Add to cart</Button>
 			<Button onClick={() => router.push('/checkout')}>View demo checkout</Button>
@@ -352,13 +342,13 @@ const ProductDetail: NextPage = ({ initialComment, initialInput, ...props }: any
 
 	} else {
 		return (
-			<div id={'product-detail-page'}>
+			<div id={'product-detail-page'}><Head><title>{product.productTitle} | Veloura</title></Head>
 				<div className={'container'}>
 					<Stack className="detail-top">
 						<Stack className={'detail-img'}>
 							<Stack className={'sub-images vertical'}>
-								{product?.productImages.map((subImg: string, idx: number) => {
-									const imagePath: string = resolveImageUrl(subImg, '/img/product/bigImage.png');
+								{product?.productImages.filter((img, i, all) => all.findIndex(other => resolveProductPhoto(other) === resolveProductPhoto(img)) === i).map((subImg: string, idx: number) => {
+									const imagePath: string = resolveProductPhoto(subImg);
 									return (
 										<Stack
 											className={`sub-img-box ${slideImage === subImg ? 'active' : ''}`}
@@ -374,8 +364,8 @@ const ProductDetail: NextPage = ({ initialComment, initialInput, ...props }: any
 							{/* Main image on the right */}
 							<Stack className={'main-image'}>
 								<img
-									src={resolveImageUrl(slideImage, '/img/product/bigImage.png')}
-									alt={'main-image'}
+									src={resolveProductPhoto(slideImage)}
+									alt={product.productTitle}
 								/>
 							</Stack>
 						</Stack>
@@ -386,16 +376,16 @@ const ProductDetail: NextPage = ({ initialComment, initialInput, ...props }: any
 							</Box>
 							<Box className="detail-review">
 								{/* Stars */}
-								<Rating name="read-only" value={stars} readOnly precision={0.5} size="small" />
+
 								{/* Review Count */}
-								<h4>{product?.productComments || 0} reviews</h4>
+								<h4>{product?.productComments || 0} comments</h4>
 							</Box>
 
 							<Box className="detail-price">
 								<span>KRW{formatterStr(product?.productPrice)}</span>
 							</Box>
 							<Box className="detail-location">
-								<span>{product?.productLocation}</span>
+								<span>Listing location: {product?.productLocation || "Not specified"} (not verified)</span>
 							</Box>
 							<Box className="detail-description">
 								<span>{product?.productDesc}</span>
@@ -419,7 +409,7 @@ const ProductDetail: NextPage = ({ initialComment, initialInput, ...props }: any
 							)}
 
 							<Box className="detail-weight">
-								<span>Weight: {product?.productWeightUnit || 'N/A'}</span>
+								<span>Weight not verified</span>
 							</Box>
 
 							<Box className="detail-other-info">
@@ -438,9 +428,8 @@ const ProductDetail: NextPage = ({ initialComment, initialInput, ...props }: any
 								</div>
 								<div className="info-item-options">
 									<img src="/img/icons/options.png" alt="" />
-									<span className={!product?.productLimited ? 'disabled' : ''}>Limited Edition</span>
-									<span> / </span>
-									<span className={!product?.productBarter ? 'disabled' : ''}>Barter</span>
+									{resolveProductPhoto(product.productImages?.[0]) !== resolveProductPhoto(null) && product.productLimited === true && <span>Listed as limited</span>}
+{resolveProductPhoto(product.productImages?.[0]) !== resolveProductPhoto(null) && product.productBarter === true && <span>Barter listed</span>}
 								</div>
 							</Box>
 
@@ -509,30 +498,11 @@ const ProductDetail: NextPage = ({ initialComment, initialInput, ...props }: any
 						</Stack>
 					</Stack>
 
-					<Stack className={'address-config'}>
-						<Typography className={'title'}>Address</Typography>
-						<Stack className={'map-box'}>
-							<iframe
-								src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d25867.098915951767!2d128.68632810247993!3d35.86402299180927!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x35660bba427bf179%3A0x1fc02da732b9072f!2sGeumhogangbyeon-ro%2C%20Dong-gu%2C%20Daegu!5e0!3m2!1suz!2skr!4v1695537640704!5m2!1suz!2skr"
-								width="100%"
-								height="100%"
-								style={{ border: 0 }}
-								allowFullScreen={true}
-								loading="lazy"
-								referrerPolicy="no-referrer-when-downgrade"
-							></iframe>
-						</Stack>
-					</Stack>
+					<Stack sx={{ p: 2 }}><Typography variant="h6">Store location</Typography><Typography>Physical address not verified. Ask the store for details.</Typography></Stack>
 					<Stack className={'review-wrapper'}>
 						{/* Top review count */}
 						<Stack className={'review-cnt'}>
-							<svg xmlns="http://www.w3.org/2000/svg" width="16" height="12" viewBox="0 0 16 12" fill="none">
-								<path
-									d="M15.7183 4.60288C15.6171 4.3599 15.3413 4.18787 15.0162 4.16489L10.5822 3.8504L8.82988 0.64527C8.7005 0.409792 8.40612 0.257812 8.07846 0.257812C7.7508 0.257812 7.4563 0.409792 7.32774 0.64527L5.57541 3.8504L1.14072 4.16489C0.815641 4.18832 0.540363 4.36035 0.438643 4.60288C0.337508 4.84586 0.430908 5.11238 0.676772 5.28084L4.02851 7.57692L3.04025 10.9774C2.96794 11.2275 3.09216 11.486 3.35771 11.636C3.50045 11.717 3.66815 11.7575 3.83643 11.7575C3.98105 11.7575 4.12577 11.7274 4.25503 11.667L8.07846 9.88098L11.9012 11.667C12.1816 11.7979 12.5342 11.7859 12.7992 11.636C13.0648 11.486 13.189 11.2275 13.1167 10.9774L12.1284 7.57692L15.4801 5.28084C15.7259 5.11238 15.8194 4.84641 15.7183 4.60288Z"
-									fill="#b8860b"
-								/>
-							</svg>
-							<Typography className={'reviews'}>{commentTotal} reviews</Typography>
+							<Typography className={'reviews'}>{commentTotal} comments</Typography>
 						</Stack>
 
 						{/* Review list + leave review (side by side) */}
