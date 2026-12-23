@@ -147,11 +147,18 @@ async function main() {
         return route.continue();
       });
     };
-    const context = await browser.newContext();
+    const context = await browser.newContext({viewport:{width:1440,height:900}});
     await routeContext(context);
     const page = await context.newPage();
     await page.goto(app + '/product?input=broken', { waitUntil: 'domcontentloaded' });
     await page.getByText('Products could not be loaded. Please try again.').waitFor({ timeout: 20000 });
+    // Clicking retry below the fold scrolls automatically; check the untouched initial viewport first.
+    const freshSearch = page.getByRole('textbox',{name:'Search products'});
+    await freshSearch.waitFor({timeout:20000});
+    const fold = await freshSearch.evaluate(el=>{const r=el.getBoundingClientRect();return {scrollY:window.scrollY,top:r.top,bottom:r.bottom,left:r.left,right:r.right,width:innerWidth,height:innerHeight};});
+    assert.equal(fold.scrollY,0,'fresh page is not scrolled before the fold assertion');
+    assert.ok(fold.top>=0&&fold.bottom<=fold.height&&fold.left>=0&&fold.right<=fold.width,'catalog search fully visible on untouched 1440×900 viewport: '+JSON.stringify(fold));
+    console.log('PASS fresh desktop catalog search fits above fold before retry or scroll');
     fail = false;
     await page.getByRole('button', { name: 'Try again' }).first().click();
     await page.getByText('Synthetic ring', { exact: true }).first().waitFor({ timeout: 20000 });
@@ -162,7 +169,6 @@ async function main() {
     assert.equal(await page.locator('.MuiRating-root').count(),0);
     assert.equal(await page.locator('.card-config').getByText('Listing marked limited (unverified)',{exact:true}).count(),1);
     assert.equal(await page.locator('.card-config').getByText('Barter listed (unverified)',{exact:true}).count(),1);
-    assert.ok(await page.getByRole('textbox',{name:'Search products'}).evaluate(el=>el.getBoundingClientRect().bottom < innerHeight),'desktop search is above fold');
     await productImage.evaluate(img => img.decode());
     assert.ok(await productImage.evaluate(img => img.naturalWidth > 0));
     console.log('PASS malformed deep link, error state, one retry restores products');
