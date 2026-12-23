@@ -36,6 +36,8 @@ import {
 } from '../../libs/sweetAlert';
 import { Messages, resolvePublicMedia, publicMediaError, PUBLIC_MEDIA_PLACEHOLDER } from '../../libs/config';
 
+const ARTICLE_CATEGORIES = new Set(['FREE', 'RECOMMEND', 'NEWS', 'HUMOR']);
+
 const ToastViewerComponent = dynamic(() => import('../../libs/components/community/TViewer'), { ssr: false });
 
 export const getStaticProps = async ({ locale }: any) => ({
@@ -47,10 +49,15 @@ export const getStaticProps = async ({ locale }: any) => ({
 const CommunityDetail: NextPage = ({ initialInput, ...props }: T) => {
 	const device = useDeviceDetect();
 	const router = useRouter();
-	const { query } = router;
-
-	const articleId = query?.id as string;
-	const articleCategory = query?.articleCategory as string;
+	// The static shell cannot know the URL query. Consume it only after
+	// mounting so server HTML and the first client render stay identical.
+	const [mounted, setMounted] = useState(false);
+	useEffect(() => setMounted(true), []);
+	const { id: queryId, articleCategory: queryCategory } = router.query;
+	const articleId = mounted && router.isReady && typeof queryId === 'string' ? queryId.trim() : '';
+	const articleCategory = mounted && router.isReady && typeof queryCategory === 'string' && ARTICLE_CATEGORIES.has(queryCategory)
+		? queryCategory
+		: '';
 
 	const [comment, setComment] = useState<string>('');
 	const [wordsCnt, setWordsCnt] = useState<number>(0);
@@ -86,7 +93,7 @@ const CommunityDetail: NextPage = ({ initialInput, ...props }: T) => {
 		variables: {
 			input: articleId,
 		},
-		skip: !searchFilter.search?.commentRefId,
+		skip: !articleId || searchFilter.search?.commentRefId !== articleId,
 		notifyOnNetworkStatusChange: true,
 		onCompleted: (data: T) => {
 			setBoardArticle(data?.getBoardArticle);
@@ -104,7 +111,7 @@ const CommunityDetail: NextPage = ({ initialInput, ...props }: T) => {
 		variables: {
 			input: searchFilter,
 		},
-		skip: !searchFilter.search?.commentRefId,
+		skip: !articleId || searchFilter.search?.commentRefId !== articleId,
 		notifyOnNetworkStatusChange: true,
 		onCompleted: (data: T) => {
 			setComments(data?.getComments?.list);
@@ -114,7 +121,9 @@ const CommunityDetail: NextPage = ({ initialInput, ...props }: T) => {
 
 	/** LIFECYCLES **/
 	useEffect(() => {
-		if (articleId) setSearchFilter({ ...searchFilter, search: { commentRefId: articleId } });
+		setSearchFilter((previous) => previous.search?.commentRefId === articleId
+			? previous
+			: { ...previous, page: 1, search: { commentRefId: articleId } });
 	}, [articleId]);
 
 	/** HANDLERS **/
@@ -240,6 +249,15 @@ const CommunityDetail: NextPage = ({ initialInput, ...props }: T) => {
 		}
 	};
 
+	let articleStatus: string | null = null;
+	if (!mounted || !router.isReady) articleStatus = 'Loading article…';
+	else if (!articleId) articleStatus = 'No article selected.';
+	else if (boardArticle?._id !== articleId) {
+		articleStatus = getArticleError || (!getArticleLoading && getArticleData && !getArticleData.getBoardArticle)
+			? 'Article could not be loaded.'
+			: 'Loading article…';
+	}
+
 	if (device === 'mobile') {
 		return <div>COMMUNITY DETAIL PAGE MOBILE</div>;
 	} else {
@@ -261,7 +279,7 @@ const CommunityDetail: NextPage = ({ initialInput, ...props }: T) => {
 									style: { display: 'none' },
 								}}
 								onChange={tabChangeHandler}
-								value={articleCategory}
+								value={articleCategory || false}
 							>
 								<Tab
 									value={'FREE'}
@@ -288,7 +306,7 @@ const CommunityDetail: NextPage = ({ initialInput, ...props }: T) => {
 						<div className="community-detail-config">
 							<Stack className="title-box">
 								<Stack className="left">
-									<Typography className="title">{articleCategory} BOARD</Typography>
+									<Typography className="title">{articleCategory ? articleCategory + ' BOARD' : 'Community board'}</Typography>
 									<Typography className="sub-title">
 										Express your opinions freely here without content restrictions
 									</Typography>
@@ -307,6 +325,9 @@ const CommunityDetail: NextPage = ({ initialInput, ...props }: T) => {
 									Write
 								</Button>
 							</Stack>
+							{articleStatus ? (
+								<Typography role="status">{articleStatus}</Typography>
+							) : (
 							<div className="config">
 								<Stack className="first-box-config">
 									<Stack className="content-and-info">
@@ -324,9 +345,11 @@ const CommunityDetail: NextPage = ({ initialInput, ...props }: T) => {
 													{boardArticle?.memberData?.memberNick}
 												</Typography>
 												<Stack className="divider"></Stack>
-												<Moment className={'time-added'} format={'DD.MM.YY HH:mm'}>
-													{boardArticle?.createdAt}
-												</Moment>
+												{boardArticle?.createdAt && (
+													<Moment className={'time-added'} format={'DD.MM.YY HH:mm'}>
+														{boardArticle.createdAt}
+													</Moment>
+												)}
 											</Stack>
 										</Stack>
 										<Stack className="info">
@@ -530,6 +553,7 @@ const CommunityDetail: NextPage = ({ initialInput, ...props }: T) => {
 									</Stack>
 								)}
 							</div>
+							)}
 						</div>
 					</Stack>
 				</div>
