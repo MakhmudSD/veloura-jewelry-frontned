@@ -1,3 +1,4 @@
+import { resolveProductPhoto, productPhotoAlt, productPhotoError } from '../../libs/config';
 import React, { useEffect, useRef, useState } from 'react';
 import { Alert, Box, Button, Checkbox, CircularProgress, FormControlLabel, Stack, Typography } from '@mui/material';
 import { useReactiveVar, useMutation } from '@apollo/client';
@@ -140,7 +141,7 @@ const CustomerCheckout = ({memberId}:{memberId:string}) => {
       {storageBlocked && <Button onClick={() => router.push('/mypage?category=myOrders')}>Check My Orders</Button>}
     </Stack> : <Stack spacing={2}>
       {items.map((item, index) => <Stack key={item.productId + '-' + index} direction={{ xs: 'column', sm: 'row' }} alignItems="center" spacing={2} sx={{ borderBottom: '1px solid #ddd', pb: 2 }}>
-        <Box component="img" src={item.productImages} alt={item.productTitle} sx={{ width: 80, height: 80, objectFit: 'cover' }}/>
+        <Box component="img" src={resolveProductPhoto(item.productImages)} alt={productPhotoAlt(item.productTitle, item.productImages)} onError={e => productPhotoError(e, item.productTitle)} sx={{ width: 80, height: 80, objectFit: 'cover' }}/>
         <Box flex={1}><Typography>{item.productTitle}</Typography><Typography>₩{item.productPrice?.toLocaleString()}</Typography></Box>
         <Stack direction="row" alignItems="center">
           <Button aria-label="Decrease quantity" disabled={loading || uncertain || item.itemQuantity <= 1} onClick={() => setBasketItems(items.map((row, i) => i === index ? { ...row, itemQuantity: row.itemQuantity - 1 } : row))}>−</Button>

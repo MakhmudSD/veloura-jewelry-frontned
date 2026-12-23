@@ -6,6 +6,7 @@ import {
   Collapse,
   IconButton,
   Typography,
+  Button,
 } from '@mui/material';
 import ExpandMoreRoundedIcon from '@mui/icons-material/ExpandMoreRounded';
 import ExpandLessRoundedIcon from '@mui/icons-material/ExpandLessRounded';
@@ -76,9 +77,26 @@ const Notice = () => {
   };
 
   if (device === 'mobile') {
-    // Keep your own mobile layout if you already have one.
-    // You can reuse the same clickable/Collapse approach here.
-    return <div>NOTICE MOBILE</div>;
+    return <Stack spacing={2} sx={{minWidth:0}}>
+      <Typography component="h2" variant="h6">Notice</Typography>
+      {loading ? <Typography role="status">Loading notices…</Typography> :
+       error ? <Typography role="alert">Notices could not be loaded. <Button onClick={() => void refetch()}>Try again</Button></Typography> :
+       notices.length === 0 ? <Typography>No notices found.</Typography> :
+       notices.map((ele: any, idx: number) => {
+         const id = ele._id as string;
+         const open = expandedId === id;
+         return <Stack key={id || idx} spacing={1} sx={{border:'1px solid #ddd',p:1,minWidth:0}}>
+           <Button aria-expanded={open} aria-controls={`mobile-notice-${id}`} onClick={() => toggleExpand(id)} sx={{textAlign:'left',justifyContent:'flex-start',overflowWrap:'anywhere'}}>{ele.noticeTitle || '(no title)'}</Button>
+           <Typography variant="caption">{ele.createdAt ? new Date(ele.createdAt).toLocaleDateString('en-GB') : ''}</Typography>
+           <Collapse in={open} unmountOnExit id={`mobile-notice-${id}`}>
+             <Box sx={{overflowWrap:'anywhere','& img':{maxWidth:'100%',height:'auto'}}}>
+               {ele.noticeContent ? <SafeHtml html={ele.noticeContent} className="notice-content-html"/> : <Typography>No content.</Typography>}
+             </Box>
+           </Collapse>
+         </Stack>;
+       })}
+      {total > PAGE_LIMIT && <Pagination page={page} count={pageCount} onChange={handlePageChange}/>}
+    </Stack>;
   }
 
   return (
@@ -97,7 +115,7 @@ const Notice = () => {
           {loading ? (
             <span>Loading...</span>
           ) : error ? (
-            <span>Notices could not be loaded. Please try again.</span>
+            <span>Notices could not be loaded. <Button onClick={() => void refetch()}>Try again</Button></span>
           ) : notices.length === 0 ? (
             <span>No notices found.</span>
           ) : (

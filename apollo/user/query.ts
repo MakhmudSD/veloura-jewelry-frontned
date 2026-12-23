@@ -13,11 +13,9 @@ export const GET_STORES = gql`
             memberType
             memberStatus
             memberAuthType
-            memberPhone
             memberNick
             memberFullName
             memberImage
-            memberAddress
             memberDesc
             memberProducts
             memberArticles
@@ -53,11 +51,9 @@ export const GET_MEMBER = gql(`
         memberType
         memberStatus
         memberAuthType
-        memberPhone
         memberNick
         memberFullName
         memberImage
-        memberAddress
         memberDesc
         memberProducts
         memberArticles
@@ -153,11 +149,9 @@ export const GET_PRODUCT = gql`
 				memberType
 				memberStatus
 				memberAuthType
-				memberPhone
 				memberNick
 				memberFullName
 				memberImage
-				memberAddress
 				memberDesc
 				memberProducts
 				memberArticles
@@ -218,11 +212,9 @@ export const GET_PRODUCTS = gql`
 					memberType
 					memberStatus
 					memberAuthType
-					memberPhone
 					memberNick
 					memberFullName
 					memberImage
-					memberAddress
 					memberDesc
 					memberProducts
 					memberArticles
@@ -324,11 +316,9 @@ export const GET_FAVORITES = gql`
 					memberType
 					memberStatus
 					memberAuthType
-					memberPhone
 					memberNick
 					memberFullName
 					memberImage
-					memberAddress
 					memberDesc
 					memberProducts
 					memberArticles
@@ -388,11 +378,9 @@ export const GET_VISITED = gql`
 					memberType
 					memberStatus
 					memberAuthType
-					memberPhone
 					memberNick
 					memberFullName
 					memberImage
-					memberAddress
 					memberDesc
 					memberProducts
 					memberArticles
@@ -441,11 +429,9 @@ export const GET_BOARD_ARTICLE = gql`
 				memberType
 				memberStatus
 				memberAuthType
-				memberPhone
 				memberNick
 				memberFullName
 				memberImage
-				memberAddress
 				memberDesc
 				memberWarnings
 				memberBlocks
@@ -493,11 +479,9 @@ export const GET_BOARD_ARTICLES = gql`
 					memberType
 					memberStatus
 					memberAuthType
-					memberPhone
 					memberNick
 					memberFullName
 					memberImage
-					memberAddress
 					memberDesc
 					memberWarnings
 					memberBlocks
@@ -539,11 +523,9 @@ query GetComments($input: CommentsInquiry!) {
                 memberType
                 memberStatus
                 memberAuthType
-                memberPhone
                 memberNick
                 memberFullName
                 memberImage
-                memberAddress
                 memberDesc
                 memberProducts
                 memberArticles
@@ -597,11 +579,9 @@ export const GET_MEMBER_FOLLOWERS = gql`
 					memberType
 					memberStatus
 					memberAuthType
-					memberPhone
 					memberNick
 					memberFullName
 					memberImage
-					memberAddress
 					memberDesc
 					memberProducts
 					memberArticles
@@ -640,11 +620,9 @@ export const GET_MEMBER_FOLLOWINGS = gql`
 					memberType
 					memberStatus
 					memberAuthType
-					memberPhone
 					memberNick
 					memberFullName
 					memberImage
-					memberAddress
 					memberDesc
 					memberProducts
 					memberArticles

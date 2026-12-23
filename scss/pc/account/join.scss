@@ -1,4 +1,4 @@
-#pc-wrap {
+#pc-wrap, #mobile-wrap {
   .join-page {
     .container {
       width: 100%;
@@ -290,7 +290,9 @@
       .register button.MuiButton-contained { height: 46px; }
 
       .input-wrap .input-box .phone-row {
-        grid-template-columns: 1fr auto 1fr;
+        grid-template-columns: auto minmax(0, 1fr);
+        .country { grid-column: 1 / -1; min-width: 0; }
+        .phone { min-width: 0; }
       }
     }
   }

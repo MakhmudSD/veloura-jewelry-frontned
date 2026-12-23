@@ -15,7 +15,7 @@ import { Order } from '../../types/order/order';
 import { OrderStatus } from '../../enums/order.enum';
 
 import { fulfillmentLabel } from '../../checkout/fulfillment';
-import { resolveImageUrl } from '../../config';
+import { resolveProductPhoto } from '../../config';
 import {useEffect} from 'react';
 
 const money = (n?: number, currency?: string) =>
@@ -237,7 +237,7 @@ const MyOrders: NextPage = ({ initialInput }: any) => {
                     <Stack className="order-items-inline" sx={{ gap: 12, mt: 1 }}>
                       {items.map((it: any, idx: number) => {
                         const thumb = it?.productData?.productImages?.[0] || '/img/product/no-image.png';
-                        const src = resolveImageUrl(thumb, '/img/product/no-image.png');
+                        const src = resolveProductPhoto(thumb);
                         const title = it?.productData?.productTitle || '—';
                         const qty = it?.itemQuantity ?? 0;
                         const price = it?.itemPrice;

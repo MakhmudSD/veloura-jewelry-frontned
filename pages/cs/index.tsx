@@ -18,7 +18,7 @@ export const getStaticProps = async ({ locale }: any) => ({
 const CS: NextPage = () => {
 	const device = useDeviceDetect();
 	const router = useRouter();
-	const tab = router.query.tab ?? 'notice';
+	const tab = ['notice','faq','contact'].includes(String(router.query.tab)) ? String(router.query.tab) : 'notice';
 
 	/** HANDLERS **/
 	const changeTabHandler = (tab: string) => {
@@ -35,8 +35,12 @@ const CS: NextPage = () => {
 	if (device === 'mobile') {
 		return <Stack sx={{p: 2, gap: 2}}>
 			<Typography variant="h5">Veloura Support</Typography>
-			<Button variant="outlined" onClick={() => changeTabHandler('contact')}>Contact us</Button>
-			{tab === 'contact' ? <Contact /> : <Alert severity="info">For notices and FAQs, use the desktop site. You can send an inquiry here.</Alert>}
+			<Stack direction="row" flexWrap="wrap" gap={1}>
+              {([['notice','Notice'],['faq','FAQ'],['contact','Contact us']]).map(([key,label]) => <Button key={key} variant={tab === key ? 'contained' : 'outlined'} aria-pressed={tab === key} onClick={() => changeTabHandler(key)}>{label}</Button>)}
+            </Stack>
+            {tab === 'notice' && <Notice />}
+            {tab === 'faq' && <Faq />}
+            {tab === 'contact' && <Contact />}
 		</Stack>;
 	}
 

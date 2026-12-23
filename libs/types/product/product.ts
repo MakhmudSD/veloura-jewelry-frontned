@@ -37,7 +37,7 @@ export interface Product {
 	productLikes: number;
 	productImages: string[];
 	productDesc?: string;
-	productWeightUnit?: boolean;
+	productWeightUnit?: number;
 	productBarter?: boolean;
 	productLimited?: boolean;
 	memberId: string;

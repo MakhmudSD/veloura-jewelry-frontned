@@ -1,10 +1,11 @@
+import { isRingListing } from '../../catalog/listingPresentation';
 import { canAddToCart } from '../../checkout/fulfillment';
 import React, { useState } from 'react';
 import { Stack, Box, Typography, IconButton } from '@mui/material';
 import FavoriteIcon from '@mui/icons-material/Favorite';
 import FavoriteBorderIcon from '@mui/icons-material/FavoriteBorder';
 import RemoveRedEyeIcon from '@mui/icons-material/RemoveRedEye';
-import { resolveImageUrl } from '../../config';
+import { resolveProductPhoto, productPhotoAlt, productPhotoError } from '../../config';
 import { useReactiveVar } from '@apollo/client';
 import { basketItemsVar, setBasketItems, userVar } from '../../../apollo/store';
 import { Product } from '../../types/product/product';
@@ -36,8 +37,8 @@ const TrendProductCard = (props: TrendProductCardProps) => {
 	const [glow, setGlow] = useState(false);
 
 	const imagePath: string = product?.productImages?.[0]
-		? resolveImageUrl(product.productImages[0], '/img/banner/header1.svg')
-		: '/img/banner/header1.svg';
+		? resolveProductPhoto(product.productImages[0])
+		: resolveProductPhoto(null);
 
 	const pushDetailHandler = (productId: string) => {
 		router.push({ pathname: '/product/detail', query: { id: productId } });
@@ -94,6 +95,7 @@ const TrendProductCard = (props: TrendProductCardProps) => {
 
 			return;
 		}
+		if (isRingListing(product.productCategory)) { void router.push({ pathname: '/product/detail', query: { id: product._id } }); return; }
 		handleAdd(product._id, product.productTitle, imagePath, product.productPrice);
 	};
 
@@ -115,12 +117,13 @@ const TrendProductCard = (props: TrendProductCardProps) => {
 							if (e.key === 'Enter' || e.key === ' ') pushDetailHandler(product._id);
 						}}
 					>
-						<img className="main-img" src={imagePath} alt={product.productTitle} loading="lazy" />
-						{product?.productImages?.[1] && (
+						<img className="main-img" src={imagePath} alt={productPhotoAlt(product.productTitle, imagePath)} onError={e => productPhotoError(e, product.productTitle)} loading="lazy" />
+						{product?.productImages?.[1] && resolveProductPhoto(product.productImages[1]) !== imagePath && (
 							<img
 								className="hover-img"
-								src={resolveImageUrl(product.productImages[1], '/img/banner/header1.svg')}
-								alt={`${product.productTitle} alternate`}
+								src={resolveProductPhoto(product.productImages[1])}
+								alt={productPhotoAlt(product.productTitle + " alternate", product.productImages[1])}
+ onError={e => productPhotoError(e, product.productTitle)}
 								loading="lazy"
 							/>
 						)}
@@ -202,7 +205,7 @@ const TrendProductCard = (props: TrendProductCardProps) => {
 						</strong>
 
 						<Box className="meta">
-							<Typography className="price">From ₩ {product.productPrice}</Typography>
+							<Typography className="price">₩ {product.productPrice}</Typography>
 						</Box>
 					</Box>
 				</Stack>

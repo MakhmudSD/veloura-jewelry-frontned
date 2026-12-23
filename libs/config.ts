@@ -63,8 +63,6 @@ export const Messages = {
 
 export const topProductRank = 2
 
-export const calculateStars = (comments: number, likes: number, views: number) =>
-	Math.min(5, (comments + likes + views) / 3);
 
 /** Resolve an image path from the DB — replaces any localhost origin with the
  *  production API URL so dev-uploaded images render correctly in production. */
@@ -83,3 +81,32 @@ export const resolveImageUrl = (path: string | undefined | null, fallback = ''):
   if (/^[a-z][a-z0-9+.-]*:/i.test(value)) return fallback;
   return `${base}/${value}`;
 };
+
+export const PRODUCT_PHOTO_PLACEHOLDER = '/img/product-photo-unavailable.svg';
+
+/** Legacy seed chooses random mixed-brand files. No evidence maps them to listings.
+ * Preserve seller-submitted uploads; never use a banner or arbitrary origin as a product photo. */
+export function resolveProductPhoto(path?: string | null): string {
+  const value = path?.trim() || '';
+  if (value === PRODUCT_PHOTO_PLACEHOLDER) return value;
+  const resolved = resolveImageUrl(value);
+  try {
+    const url = new URL(resolved);
+    const api = new URL(REACT_APP_API_URL);
+    if (!url.username && !url.password && url.origin === api.origin && /^\/uploads\//.test(url.pathname)) return url.href;
+  } catch {}
+  return PRODUCT_PHOTO_PLACEHOLDER;
+}
+
+export function productPhotoAlt(title: string, path?: string | null): string {
+  return resolveProductPhoto(path) === PRODUCT_PHOTO_PLACEHOLDER
+    ? 'Photo not available for ' + title
+    : title + ' (listing photo)';
+}
+
+export function productPhotoError(event: { currentTarget: EventTarget }, title: string): void {
+  const img = event.currentTarget as HTMLImageElement;
+  if (img.getAttribute('src') === PRODUCT_PHOTO_PLACEHOLDER) return;
+  img.src = PRODUCT_PHOTO_PLACEHOLDER;
+  img.alt = 'Photo not available for ' + title;
+}
