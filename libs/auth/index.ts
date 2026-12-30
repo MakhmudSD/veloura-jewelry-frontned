@@ -2,6 +2,7 @@ import decodeJWT from 'jwt-decode';
 import { initializeApollo } from '../../apollo/client';
 import { userVar } from '../../apollo/store';
 import { CustomJwtPayload } from '../types/customJwtPayload';
+import { rememberPrivateTab } from '../visitor/public';
 import { LOGIN, SIGN_UP } from '../../apollo/user/mutation';
 
 // Client-side expiry/shape validation is only a UX guard. The server authenticates
@@ -23,6 +24,7 @@ export function getJwtToken(): string {
 }
 
 export function setJwtToken(token: string) {
+  if (process.env.NEXT_PUBLIC_VISITOR_ACTIVITY_ENABLED === 'true') { try { rememberPrivateTab(sessionStorage); } catch {} }
   localStorage.setItem('accessToken', token);
 }
 
@@ -105,6 +107,7 @@ export const logOut = () => {
 };
 
 const deleteStorage = () => {
+	if (process.env.NEXT_PUBLIC_VISITOR_ACTIVITY_ENABLED === 'true') { try { rememberPrivateTab(sessionStorage); } catch {} }
 	localStorage.removeItem('accessToken');
 	sessionStorage.removeItem('veloura:lastDemoOrder');
 	window.localStorage.setItem('logout', Date.now().toString());

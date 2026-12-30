@@ -693,3 +693,11 @@
     }
   }
 }
+
+@media (max-width: 899px) {
+  #pc-wrap.visitor-activity-admin {
+    .aside { display: none !important; }
+    .MuiAppBar-root { width: 100% !important; margin-left: 0 !important; }
+    #bunker { width: 100% !important; min-width: 0; padding: 76px 8px 24px; margin-left: 0; }
+  }
+}

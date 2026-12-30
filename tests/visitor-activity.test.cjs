@@ -1,0 +1,51 @@
+// Run after compiling the dependency-free policy files to temporary JS.
+require('./register-typescript.cjs');
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const {publicVisitRoute,referralSource,shouldCollect,tabMayCollect,rememberPrivateTab}=require('../libs/visitor/public.ts');
+const {maskedNetwork,minimizeVisit,signVisit}=require('../libs/visitor/server.ts');
+test('no private or dynamic URL ever captured',()=>{
+  assert.equal(publicVisitRoute('/product/detail'),'product');
+  for(const route of ['/product/detail?id=12','/checkout','/_admin/visitors','/member','/mypage','/account/join','/constructor','/api/ai/stream']) assert.equal(publicVisitRoute(route),undefined);
+});
+test('referral categories never store paths, queries or arbitrary subdomains',()=>{
+  assert.equal(referralSource('https://github.com/user/secret?token=1','https://site.example'),'github.com');
+  assert.equal(referralSource('https://mail.google.com/mail/u/0/#inbox/secret','https://site.example'),'mail.google.com');
+  assert.equal(referralSource('https://person.example/id','https://site.example'),'other-external');
+  assert.equal(referralSource('https://user:pw@github.com/','https://site.example'),'direct-or-hidden');
+  assert.equal(referralSource('https://site.example/private','https://site.example'),'internal');
+});
+test('auth and user privacy switches opt out',()=>{
+  assert.equal(shouldCollect(true,'0',false),false);
+  assert.equal(shouldCollect(false,'1',false),false);
+  assert.equal(shouldCollect(false,'0',true),false);
+  assert.equal(shouldCollect(false,'0',false),true);
+});
+test('mask public network and discard private or malformed input',()=>{
+  assert.equal(maskedNetwork('192.0.2.233'),'192.0.2.0/24');
+  assert.equal(maskedNetwork('2001:db8:abcd:beef:face:124:1:2'),'2001:db8:abcd::/48');
+  assert.equal(maskedNetwork('2001:db8::ffff'),'2001:db8:0::/48');
+  for(const input of ['2002:c000:0201::1','2002:c000:201:1234::4','127.0.0.1','192.168.1.2','192.0.2.1, 10.0.0.1','::1','fe80::1','fd00::1','::ffff:192.0.2.1']) assert.equal(maskedNetwork(input),null);
+});
+test('never trusts client body or unproven ingress headers',()=>{
+  const b={route:'home',referral:'github.com'};
+  const h={'x-vercel-ip-country':'US','x-vercel-forwarded-for':'192.0.2.233','x-forwarded-for':'198.51.100.1'};
+  assert.deepEqual(minimizeVisit(b,h,false,5),{...b,country:null,network:null,timestamp:5});
+  const v=minimizeVisit(b,h,true,5);
+  assert.deepEqual(v,{...b,country:'US',network:'192.0.2.0/24',timestamp:5});
+  assert.equal(minimizeVisit({...b,country:'RU'},h,true,5),null);
+  assert.equal(minimizeVisit({...b,route:'checkout'},h,true,5),null);
+  assert.equal(signVisit(v,'synthetic-test').length,64);
+  assert.notEqual(signVisit(v,'synthetic-test'),signVisit({...v,country:'KR'},'synthetic-test'));
+});
+
+test('signed-in, expired and sign-out reload tab remains excluded',()=>{
+ const map=new Map(), storage={setItem(k,v){map.set(k,v);},getItem(k){return map.get(k)??null;}};
+ assert.equal(tabMayCollect(false,storage,'0',false),true);
+ assert.equal(tabMayCollect(true,storage,'0',false),false);
+ assert.equal(tabMayCollect(false,storage,'0',false),false);
+ const second=new Map(), fresh={setItem(k,v){second.set(k,v);},getItem(k){return second.get(k)??null;}};
+ rememberPrivateTab(fresh);
+ assert.equal(tabMayCollect(false,fresh,'0',false),false);
+ assert.equal(tabMayCollect(false,{getItem(){throw Error('blocked')}},'0',false),false);
+});
