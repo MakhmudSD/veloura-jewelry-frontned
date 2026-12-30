@@ -1,5 +1,6 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { minimizeVisit, signVisit, verifiedBackendOrigin } from '../../libs/visitor/server';
+import { VISITOR_NOT_FORWARDED_HEADER } from '../../libs/visitor/public';
 
 export const config = { api: { bodyParser: { sizeLimit: '2kb' } } };
 const origin = 'https://veloura-next-bay.vercel.app';
@@ -23,10 +24,18 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   // test before opt-in. Direct backend requests never determine location.
   const visit = minimizeVisit(req.body, req.headers, process.env.VISITOR_ACTIVITY_TRUST_VERCEL_HEADERS === 'true', now);
   if (!visit) return res.status(400).end();
-  if (++requests > 20) return res.status(429).end();
+  // The static signal is set exclusively before forwarding. A backend 429,
+  // timeout, or lost response cannot establish that no write occurred.
+  if (++requests > 20) {
+    res.setHeader(VISITOR_NOT_FORWARDED_HEADER,'1');
+    return res.status(429).end();
+  }
   try {
     const backend = verifiedBackendOrigin(process.env.NEXT_PUBLIC_API_URL ?? process.env.REACT_APP_API_URL);
-    if (!backend) return res.status(503).end();
+    if (!backend) {
+      res.setHeader(VISITOR_NOT_FORWARDED_HEADER,'1');
+      return res.status(503).end();
+    }
     const response = await fetch(new URL('/visitor-activity/record',backend), {
       method:'POST', redirect:'error', signal:AbortSignal.timeout(2500),
       headers:{'Content-Type':'application/json','x-visitor-signature':signVisit(visit,secret)},

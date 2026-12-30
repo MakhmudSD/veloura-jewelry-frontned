@@ -37,12 +37,21 @@ export function tabMayCollect(hasToken: boolean, storage: Pick<Storage,'getItem'
 
 
 // One outstanding observation at a time. A subsequent genuine navigation may
-// carry the original bounded source until the relay acknowledges it. No retry
-// of the failed page, no persistent identifiers, no retry timers/keepalive probes.
+// carry the original bounded source only after a proven pre-forward refusal.
+// A timeout, lost acknowledgement or other uncertain outcome consumes it:
+// the backend may already have stored that observation. No retry or identifiers.
+export const VISITOR_NOT_FORWARDED_HEADER = 'x-visitor-not-forwarded';
+export type VisitDispatchOutcome = 'not-forwarded' | 'consume';
+export function visitDispatchOutcome(response: Pick<Response,'status'|'headers'>): VisitDispatchOutcome {
+  // Only our relay marks a local budget/config refusal before it forwards.
+  // Generic errors (including a 429 or 503 from upstream) never prove non-write.
+  return (response.status === 429 || response.status === 503)
+    && response.headers.get(VISITOR_NOT_FORWARDED_HEADER) === '1' ? 'not-forwarded' : 'consume';
+}
 export function createVisitObserver(options: {
   mayCollect: () => boolean;
   firstReferral: () => string;
-  send: (visit: {route: string; referral: string}) => Promise<boolean>;
+  send: (visit: {route: string; referral: string}) => Promise<VisitDispatchOutcome>;
 }) {
   let previous: string | undefined;
   let first: string | undefined;
@@ -67,10 +76,10 @@ export function createVisitObserver(options: {
     sending = true;
     const referral = first ?? 'internal';
     try {
-      // 204 is only the best-effort relay acknowledgement, not a proof that
-      // the backend stored a row (privacy/rate limits may discard it).
-      if (await options.send({route, referral})) first = undefined;
-    } catch { /* no repeat of this route after a failed request */ }
+      // Do not reuse the entry source after dispatch unless an explicit
+      // pre-forward refusal proves the backend could not have stored it.
+      if (await options.send({route, referral}) !== 'not-forwarded') first = undefined;
+    } catch { first = undefined; /* ambiguous dispatch, never repeat the failed page */ }
     finally {
       sending = false;
       // At most the latest genuine route transition can be pending, and only

@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useRouter } from 'next/router';
-import { createVisitObserver, publicVisitRoute, referralSource, tabMayCollect, rememberPrivateTab } from './public';
+import { createVisitObserver, publicVisitRoute, referralSource, tabMayCollect, rememberPrivateTab, visitDispatchOutcome } from './public';
 
 export default function VisitorActivity() {
   const router=useRouter();
@@ -16,7 +16,7 @@ export default function VisitorActivity() {
       const response=await fetch('/api/visitor-activity',{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',
         redirect:'error',signal:AbortSignal.timeout(5000),headers:{'Content-Type':'application/json'},
         body:JSON.stringify(visit),keepalive:true});
-      return response.status===204;
+      return visitDispatchOutcome(response);
     },
   });
   useEffect(()=>{
