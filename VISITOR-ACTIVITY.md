@@ -35,8 +35,7 @@ may not generate another observation. Bot/curl traffic can still be present.
   x-vercel-forwarded-for and x-vercel-ip-country. If unavailable, the admin
   shows Unknown; location may reflect a VPN/egress, not a person.
   Only IPv4 /24 and global IPv6 /48 prefixes are preserved; IPv6 6to4 (2002::/16) is always rejected because it embeds a full IPv4 address.
-- The backend caps attempted writes per process (20/min) and accepted rows across replicas: 20/UTC minute, 100/hour, 500/day via atomic Mongo predicates and replay deduplication, with seven-day TTL. Frontend makes one
-  best-effort request per public route-category transition, no retry. A sleeping Render backend may time out after 2.5 seconds; the 30-second signing window is deliberately not increased, no keepalive or paid upgrade is added. Keep OFF until verified and approved with this known loss. A public
+- The backend caps attempted writes per process (20/min) and accepted rows across replicas: 20/UTC minute, 100/hour, 500/day via atomic Mongo predicates and replay deduplication, with seven-day TTL. Frontend serializes best-effort observations and never repeats a failed page: rapid genuine navigation can replace the one pending route category, and only that latest eligible page is sent after the outstanding request. The original allowlisted referral category stays in tab memory only until the first 204 relay acknowledgement (which is not proof of storage); on failure a later eligible navigation may carry that original category instead of internal. Private routes, storage failures, sign-in and opt-outs discard pending attribution. The first page itself can still be lost, and ambiguous acknowledgements may give inaccurate counts/referral. A sleeping Render backend may time out after 2.5 seconds; the 30-second signing window is deliberately not increased, no keepalive or paid upgrade is added. Keep OFF until verified and approved with this known loss. A public
   endpoint inherently can be invoked by bots; no reliability or unique counts
   are claimed. Review Vercel's included function quota and Render throughput.
 - No retroactive visits: data starts only when this feature is enabled.
@@ -56,3 +55,11 @@ installation via `PLAYWRIGHT_CORE_MODULE` and run
 fresh browser only, intercepts all API calls, checks desktop/narrow screen
 rows, unknown/empty/error states, refresh, and blocks non-loopback traffic.
 Backend real RBAC is covered by the independent HTTP tests, not the mock.
+
+Run `node tests/visitor-referral-browser.cjs` with the same local Chromium/
+Playwright environment for the isolated referral lifecycle check. It transpiles
+the actual observer and React component, uses a synthetic router and intercepted
+requests only, and verifies slow relay/quick navigation, acknowledgement versus
+failure, private/auth/logout exclusion, blocked storage, opt-out and OFF. No live
+request is sent; this fixture does not replace the full locked Next.js build or
+the normal storefront/browser suite.

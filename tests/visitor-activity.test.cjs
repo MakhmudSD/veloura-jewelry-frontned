@@ -49,3 +49,41 @@ test('signed-in, expired and sign-out reload tab remains excluded',()=>{
  assert.equal(tabMayCollect(false,fresh,'0',false),false);
  assert.equal(tabMayCollect(false,{getItem(){throw Error('blocked')}},'0',false),false);
 });
+
+const {createVisitObserver}=require('../libs/visitor/public.ts');
+function observerHarness(source='github.com') {
+ let allowed=true; const calls=[];
+ const observer=createVisitObserver({mayCollect:()=>allowed, firstReferral:()=>source,
+   send:visit=>new Promise((resolve,reject)=>calls.push({visit,resolve,reject}))});
+ return {observer,calls,disallow:()=>{allowed=false;},allow:()=>{allowed=true;}};
+}
+const tick=()=>new Promise(resolve=>setImmediate(resolve));
+const observations=h=>h.calls.map(c=>c.visit);
+test('failed sleeping-relay request preserves first source on next genuine navigation, not on a retry',async()=>{
+ const h=observerHarness();h.observer.observe('/');h.calls[0].resolve(false);await tick();
+ assert.equal(h.calls.length,1);h.observer.observe('/');assert.equal(h.calls.length,1);
+ h.observer.observe('/product');assert.deepEqual(observations(h),[{route:'home',referral:'github.com'},{route:'catalog',referral:'github.com'}]);
+ h.calls[1].resolve(true);await tick();h.observer.observe('/store');assert.deepEqual(h.calls[2].visit,{route:'stores',referral:'internal'});
+});
+test('rapid navigation sends only latest pending page after acknowledgement, without double referral',async()=>{
+ const h=observerHarness();h.observer.observe('/');h.observer.observe('/product');h.observer.observe('/store');
+ assert.equal(h.calls.length,1);h.calls[0].resolve(true);await tick();
+ assert.deepEqual(observations(h),[{route:'home',referral:'github.com'},{route:'stores',referral:'internal'}]);
+});
+test('rapid navigation after a rejected relay carries first source, never replays the failed page',async()=>{
+ const h=observerHarness();h.observer.observe('/');h.observer.observe('/product');h.calls[0].reject(Error('network timeout'));await tick();
+ assert.deepEqual(observations(h),[{route:'home',referral:'github.com'},{route:'catalog',referral:'github.com'}]);
+ h.calls[1].resolve(false);await tick();assert.equal(h.calls.length,2);
+});
+test('private route drops queued public page and original source; signed-in/opt-out failure is sticky',async()=>{
+ const h=observerHarness();h.observer.observe('/');h.observer.observe('/product');h.observer.observe('/checkout');
+ h.calls[0].resolve(false);await tick();assert.equal(h.calls.length,1);h.observer.observe('/store');
+ assert.deepEqual(h.calls[1].visit,{route:'stores',referral:'internal'});
+ h.observer.observe('/community');h.disallow();h.calls[1].resolve(false);await tick();h.allow();h.observer.observe('/product');assert.equal(h.calls.length,2);
+});
+test('opt-out/OFF/blocked storage suppress even first request and cross-tab logout clears pending attribution',async()=>{
+ const h=observerHarness();h.disallow();h.observer.observe('/');h.allow();h.observer.observe('/product');assert.equal(h.calls.length,0);
+ const x=observerHarness();x.observer.observe('/');x.observer.observe('/product');x.observer.stop();
+ x.calls[0].resolve(false);await tick();x.observer.observe('/store');assert.equal(x.calls.length,1);
+ const unsafe=observerHarness('https://person.example/raw?secret=x');unsafe.observer.observe('/');assert.equal(unsafe.calls[0].visit.referral,'direct-or-hidden');
+});

@@ -34,3 +34,65 @@ export function tabMayCollect(hasToken: boolean, storage: Pick<Storage,'getItem'
     return storage.getItem(PRIVATE_TAB_KEY) !== '1' && shouldCollect(false,dnt,gpc);
   } catch { return false; }
 }
+
+
+// One outstanding observation at a time. A subsequent genuine navigation may
+// carry the original bounded source until the relay acknowledges it. No retry
+// of the failed page, no persistent identifiers, no retry timers/keepalive probes.
+export function createVisitObserver(options: {
+  mayCollect: () => boolean;
+  firstReferral: () => string;
+  send: (visit: {route: string; referral: string}) => Promise<boolean>;
+}) {
+  let previous: string | undefined;
+  let first: string | undefined;
+  let pending: string | undefined;
+  let sending = false;
+  let stopped = false;
+
+  function suppress() {
+    previous ??= 'excluded';
+    first = undefined;
+    pending = undefined;
+  }
+  function stop() { stopped = true; suppress(); }
+  function eligible() {
+    try { return !stopped && options.mayCollect(); } catch { return false; }
+  }
+  async function drain(): Promise<void> {
+    if (sending || !pending) return;
+    if (!eligible()) { stop(); return; }
+    const route = pending;
+    pending = undefined;
+    sending = true;
+    const referral = first ?? 'internal';
+    try {
+      // 204 is only the best-effort relay acknowledgement, not a proof that
+      // the backend stored a row (privacy/rate limits may discard it).
+      if (await options.send({route, referral})) first = undefined;
+    } catch { /* no repeat of this route after a failed request */ }
+    finally {
+      sending = false;
+      // At most the latest genuine route transition can be pending, and only
+      // if still eligible. Never schedule a retry or a background wakeup.
+      if (pending) void drain();
+    }
+  }
+  function observe(pathname: string) {
+    const route = publicVisitRoute(pathname);
+    const last = previous;
+    previous = route ?? 'excluded';
+    if (!eligible()) { stop(); return; }
+    if (!route) { suppress(); return; }
+    if (route === last) return;
+    if (!last) {
+      try {
+        const source = options.firstReferral();
+        first = referrals.includes(source) ? source : 'direct-or-hidden';
+      } catch { first = 'direct-or-hidden'; }
+    }
+    pending = route;
+    void drain();
+  }
+  return {observe, suppress, stop};
+}

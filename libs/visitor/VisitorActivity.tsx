@@ -1,34 +1,38 @@
 import { useEffect, useRef } from 'react';
 import { useRouter } from 'next/router';
-import { publicVisitRoute, referralSource, tabMayCollect, rememberPrivateTab } from './public';
+import { createVisitObserver, publicVisitRoute, referralSource, tabMayCollect, rememberPrivateTab } from './public';
 
 export default function VisitorActivity() {
   const router=useRouter();
-  const previous=useRef<string>();
+  const observer=useRef<ReturnType<typeof createVisitObserver>>();
+  if (!observer.current) observer.current=createVisitObserver({
+    mayCollect:()=>{
+      if (process.env.NEXT_PUBLIC_VISITOR_ACTIVITY_ENABLED !== 'true') return false;
+      const gpc=(navigator as Navigator & {globalPrivacyControl?: boolean}).globalPrivacyControl;
+      return tabMayCollect(Boolean(localStorage.getItem('accessToken')),sessionStorage,navigator.doNotTrack,gpc);
+    },
+    firstReferral:()=>referralSource(document.referrer,window.location.origin),
+    send:async visit=>{
+      const response=await fetch('/api/visitor-activity',{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',
+        redirect:'error',signal:AbortSignal.timeout(5000),headers:{'Content-Type':'application/json'},
+        body:JSON.stringify(visit),keepalive:true});
+      return response.status===204;
+    },
+  });
   useEffect(()=>{
     if (process.env.NEXT_PUBLIC_VISITOR_ACTIVITY_ENABLED !== 'true') return;
     const onSessionChange=(event: StorageEvent)=>{
       if (event.key==='accessToken' && (event.oldValue || event.newValue)) {
         try { rememberPrivateTab(sessionStorage); } catch { /* unavailable */ }
+        observer.current?.stop();
       }
     };
     window.addEventListener('storage',onSessionChange);
-    return ()=>window.removeEventListener('storage',onSessionChange);
+    return ()=>{ window.removeEventListener('storage',onSessionChange); observer.current?.suppress(); };
   },[]);
   useEffect(()=>{
     if (!router.isReady || process.env.NEXT_PUBLIC_VISITOR_ACTIVITY_ENABLED !== 'true') return;
-    const route=publicVisitRoute(router.pathname);
-    const last=previous.current;
-    // Remember only the public template or a marker, not a raw private URL.
-    previous.current=route ?? 'excluded';
-    try {
-      const gpc=(navigator as Navigator & {globalPrivacyControl?: boolean}).globalPrivacyControl;
-      if (!tabMayCollect(Boolean(localStorage.getItem('accessToken')),sessionStorage,navigator.doNotTrack,gpc)) return;
-      if (!route || route===last) return;
-      const referral=last ? 'internal' : referralSource(document.referrer,window.location.origin);
-      void fetch('/api/visitor-activity',{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',
-        headers:{'Content-Type':'application/json'},body:JSON.stringify({route,referral}),keepalive:true}).catch(()=>undefined);
-    } catch { /* privacy settings blocked storage: skip rather than guess */ }
+    observer.current?.observe(router.pathname);
   },[router.isReady,router.pathname]);
   if (process.env.NEXT_PUBLIC_VISITOR_ACTIVITY_ENABLED !== 'true' || !publicVisitRoute(router.pathname)) return null;
   return <aside aria-label="Visitor privacy notice" style={{padding:'12px 16px',textAlign:'center',fontSize:'0.85rem'}}>
