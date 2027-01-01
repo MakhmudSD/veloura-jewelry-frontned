@@ -6,7 +6,7 @@ import Collapse from '@mui/material/Collapse';
 import Typography from '@mui/material/Typography';
 import ExpandLess from '@mui/icons-material/ExpandLess';
 import ExpandMore from '@mui/icons-material/ExpandMore';
-import { ChatsCircle, Headset, User, UserCircleGear } from 'phosphor-react';
+import { ChatsCircle, Headset, User, UserCircleGear, ChartBar } from 'phosphor-react';
 import cookies from 'js-cookie';
 import useDeviceDetect from '../../hooks/useDeviceDetect';
 
@@ -30,6 +30,9 @@ const AdminMenuList = (props: any) => {
 		if (device === 'mobile') setMobileLayout(true);
 
 		switch (pathnames[1]) {
+			case 'visitors':
+				setClickMenu(['Visitor Activity']);
+				break;
 			case 'products':
 				setClickMenu(['Products']);
 				break;
@@ -81,6 +84,7 @@ const AdminMenuList = (props: any) => {
 	};
 
 	const menu_set = [
+		{ title: 'Visitor Activity', icon: <ChartBar size={20} color="#bdbdbd" weight="fill" />, on_click: () => subMenuChangeHandler('Visitor Activity') },
 		{
 			title: 'Users',
 			icon: <User size={20} color="#bdbdbd" weight="fill" />,
@@ -105,6 +109,7 @@ const AdminMenuList = (props: any) => {
 	];
 
 	const sub_menu_set: any = {
+		'Visitor Activity': [{ title: 'List', url: '/_admin/visitors' }],
 		Users: [{ title: 'List', url: '/_admin/users' }],
 		Products: [{ title: 'List', url: '/_admin/products' }],
 		Orders: [{ title: 'List', url: '/_admin/orders' }],
